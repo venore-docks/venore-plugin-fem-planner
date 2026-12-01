@@ -1,0 +1,39 @@
+"use server";
+
+import { createPlanHandler } from "../features/create-plan/handler";
+import { addPlanMemberHandler, searchPeopleHandler } from "../features/people/handler";
+import { addTaskHandler, changeTaskHandler, removeTaskHandler } from "../features/save-task/handler";
+import type { TaskChanges, TaskUndo } from "../features/save-task/service";
+import type { Person } from "../contracts/types";
+
+// Ações das telas do Planner (todas as molduras: Colabora no portal e no app, e a tela própria /planner). Toda regra e
+// autorização ficam no handler; aqui só o formato para o navegador. A tela chama router.refresh() depois.
+export type PlannerActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+function toResult<T>(result: { success: true; data: T } | { success: false; error: { message: string } }): PlannerActionResult<T> {
+  return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
+}
+
+export async function createPlanAction(input: { title?: string; ticketId?: number }): Promise<PlannerActionResult<{ planId: string; created: boolean }>> {
+  return toResult(await createPlanHandler(input));
+}
+
+export async function addTaskAction(input: { planId: string; title: string; assigneeEmail?: string; dueDate?: string | null }): Promise<PlannerActionResult<{ taskId: string }>> {
+  return toResult(await addTaskHandler(input));
+}
+
+export async function changeTaskAction(input: { taskId: string; changes: TaskChanges }): Promise<PlannerActionResult<TaskUndo>> {
+  return toResult(await changeTaskHandler(input));
+}
+
+export async function removeTaskAction(input: { taskId: string }): Promise<PlannerActionResult<{ planId: string }>> {
+  return toResult(await removeTaskHandler(input));
+}
+
+export async function searchPeopleAction(input: { query: string }): Promise<PlannerActionResult<Person[]>> {
+  return toResult(await searchPeopleHandler(input));
+}
+
+export async function addPlanMemberAction(input: { planId: string; email: string }): Promise<PlannerActionResult<Person>> {
+  return toResult(await addPlanMemberHandler(input));
+}

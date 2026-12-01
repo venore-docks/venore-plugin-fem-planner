@@ -1,0 +1,29 @@
+{
+  "name": "@venore/plugin-planner",
+  "version": "0.1.0",
+  "description": "Planner: planos com tarefas, responsáveis e prazos (plugin do Venore Docks). Funciona sozinho e, com o Colabora, dentro dos chamados.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/venore-docks/venore-plugin-planner.git"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./manifest": "./manifest.ts",
+    "./route-table": "./routes/route-table.ts",
+    "./contributions": "./contributions.ts",
+    "./migrations/*": "./migrations/*",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "drizzle-orm": ">=0.45",
+    "next": ">=16",
+    "react": ">=19",
+    "sonner": ">=2"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.10"
+  }
+}

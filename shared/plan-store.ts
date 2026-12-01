@@ -1,0 +1,144 @@
+import "server-only";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { db } from "@venore/plugin-sdk";
+import { planMembers, plans, tasks } from "../database/schema";
+import type { Person, PlanTicket, TaskStatus } from "../contracts/types";
+
+// Único ponto de acesso ao banco do Planner (schema `planner`). Sem regra de negócio: quem decide é o service.
+
+export type PlanRow = typeof plans.$inferSelect;
+export type TaskRow = typeof tasks.$inferSelect;
+
+export async function findPlan(planId: string): Promise<PlanRow | null> {
+  const [row] = await db.select().from(plans).where(eq(plans.id, planId)).limit(1);
+  return row ?? null;
+}
+
+export async function findPlanByTicket(ticketId: number): Promise<PlanRow | null> {
+  const [row] = await db.select().from(plans).where(eq(plans.ticketId, ticketId)).limit(1);
+  return row ?? null;
+}
+
+export async function insertPlan(input: { title: string; ticket: PlanTicket | null; createdBy: Person }): Promise<PlanRow> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(plans)
+      .values({
+        title: input.title,
+        ticketId: input.ticket?.id ?? null,
+        ticketNumber: input.ticket?.number ?? null,
+        ticketTitle: input.ticket?.title ?? null,
+        ticketGroup: input.ticket?.group ?? null,
+        createdByEmail: input.createdBy.email,
+        createdByName: input.createdBy.name,
+      })
+      .returning();
+    await tx.insert(planMembers).values({ planId: row.id, email: input.createdBy.email, name: input.createdBy.name }).onConflictDoNothing();
+    return row;
+  });
+}
+
+export async function updatePlan(planId: string, patch: { title?: string; ticket?: PlanTicket }): Promise<void> {
+  await db
+    .update(plans)
+    .set({
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.ticket ? { ticketNumber: patch.ticket.number, ticketTitle: patch.ticket.title, ticketGroup: patch.ticket.group } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(plans.id, planId));
+}
+
+export async function listMembers(planId: string): Promise<Person[]> {
+  return db.select({ email: planMembers.email, name: planMembers.name }).from(planMembers).where(eq(planMembers.planId, planId)).orderBy(asc(planMembers.addedAt));
+}
+
+export async function addMember(planId: string, person: Person): Promise<void> {
+  await db.insert(planMembers).values({ planId, email: person.email, name: person.name }).onConflictDoNothing();
+}
+
+export async function listTasks(planId: string): Promise<TaskRow[]> {
+  return db.select().from(tasks).where(eq(tasks.planId, planId)).orderBy(asc(tasks.position), asc(tasks.createdAt));
+}
+
+export async function findTask(taskId: string): Promise<TaskRow | null> {
+  const [row] = await db.select().from(tasks).where(eq(tasks.id, taskId)).limit(1);
+  return row ?? null;
+}
+
+export async function insertTask(input: { planId: string; title: string; assignee: Person | null; dueDate: string | null }): Promise<TaskRow> {
+  return db.transaction(async (tx) => {
+    const [{ next }] = await tx
+      .select({ next: sql<number>`coalesce(max(${tasks.position}), -1) + 1` })
+      .from(tasks)
+      .where(eq(tasks.planId, input.planId));
+    const [row] = await tx
+      .insert(tasks)
+      .values({
+        planId: input.planId,
+        title: input.title,
+        assigneeEmail: input.assignee?.email ?? null,
+        assigneeName: input.assignee?.name ?? null,
+        dueDate: input.dueDate,
+        position: Number(next),
+      })
+      .returning();
+    await tx.update(plans).set({ updatedAt: new Date() }).where(eq(plans.id, input.planId));
+    return row;
+  });
+}
+
+export type TaskPatch = {
+  title?: string;
+  status?: TaskStatus;
+  assignee?: Person | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+};
+
+export async function updateTask(taskId: string, planId: string, patch: TaskPatch): Promise<void> {
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(tasks)
+      .set({
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.status !== undefined ? { status: patch.status, doneAt: patch.status === "done" ? now : null } : {}),
+        ...(patch.assignee !== undefined ? { assigneeEmail: patch.assignee?.email ?? null, assigneeName: patch.assignee?.name ?? null } : {}),
+        ...(patch.startDate !== undefined ? { startDate: patch.startDate } : {}),
+        ...(patch.dueDate !== undefined ? { dueDate: patch.dueDate } : {}),
+        updatedAt: now,
+      })
+      .where(eq(tasks.id, taskId));
+    await tx.update(plans).set({ updatedAt: now }).where(eq(plans.id, planId));
+  });
+}
+
+export async function deleteTask(taskId: string): Promise<void> {
+  await db.delete(tasks).where(eq(tasks.id, taskId));
+}
+
+/** Planos de que a pessoa participa, mais recentes primeiro. */
+export async function listPlansOf(email: string): Promise<PlanRow[]> {
+  return db
+    .select({ plan: plans })
+    .from(plans)
+    .innerJoin(planMembers, and(eq(planMembers.planId, plans.id), eq(planMembers.email, email)))
+    .orderBy(sql`${plans.updatedAt} desc`)
+    .then((rows) => rows.map((row) => row.plan));
+}
+
+/** Tarefas dos planos dados (para resumir cada plano numa leitura só). */
+export async function listTasksOfPlans(planIds: string[]): Promise<TaskRow[]> {
+  if (planIds.length === 0) return [];
+  return db.select().from(tasks).where(inArray(tasks.planId, planIds));
+}
+
+/** Tarefas em aberto com a pessoa, de qualquer plano, com o plano junto. */
+export async function listOpenTasksOf(email: string): Promise<{ task: TaskRow; plan: PlanRow }[]> {
+  return db
+    .select({ task: tasks, plan: plans })
+    .from(tasks)
+    .innerJoin(plans, eq(plans.id, tasks.planId))
+    .where(and(eq(tasks.assigneeEmail, email), ne(tasks.status, "done")));
+}
