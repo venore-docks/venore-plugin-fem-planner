@@ -6,7 +6,7 @@ export const plannerManifest: PluginManifest = {
   manifestVersion: "1.0.0",
   key: "planner",
   name: "Planner",
-  version: "0.1.0",
+  version: "0.2.0",
   description:
     "Planners com tarefas, responsáveis e prazos, por etapa, em quadro ou em cronograma. Funciona sozinho (/planner) e, com o Colabora ativo, ganha a aba Planner no Colabora e uma seção dentro de cada chamado.",
   compatibility: { coreVersion: ">=2.0.0 <3.0.0" },

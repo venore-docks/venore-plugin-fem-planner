@@ -52,8 +52,9 @@ function StageHeader({ status, label, count, hint }: { status: TaskView["status"
   );
 }
 
-// "Por etapa": uma seção por etapa, como a Fila "Em aberto" do Colabora. Etapa vazia não aparece.
-function ByStage({ plan }: { plan: PlanDetail }) {
+// "Por etapa": uma seção por etapa, como a Fila "Em aberto" do Colabora. Etapa vazia não aparece. Também é o conteúdo
+// do diálogo "Editar planner" do chamado (ticket-section.tsx).
+export function ByStage({ plan }: { plan: PlanDetail }) {
   if (plan.tasks.length === 0) return <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Nenhuma tarefa ainda. Escreva a primeira acima.</p>;
   return (
     <div className="space-y-6">

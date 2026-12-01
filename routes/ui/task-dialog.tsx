@@ -2,10 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input } from "@venore/plugin-sdk/ui";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Textarea } from "@venore/plugin-sdk/ui";
 import type { Person, TaskStatus, TaskView } from "../../contracts/types";
 import type { TaskChanges } from "../../features/save-task/service";
-import { STATUS_LABEL, TASK_STATUSES } from "../../shared/tasks";
+import { DESCRIPTION_MAX, STATUS_LABEL, TASK_STATUSES, cleanDescription } from "../../shared/tasks";
 import { changeTaskAction, removeTaskAction } from "../actions";
 import { useTaskChange } from "./use-undo-toast";
 
@@ -28,7 +28,9 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
     const assigneeEmail = String(form.get("assignee") ?? "");
     const startDate = String(form.get("startDate") ?? "") || null;
     const dueDate = String(form.get("dueDate") ?? "") || null;
+    const description = cleanDescription(String(form.get("description") ?? ""));
     if (title !== task.title) changes.title = title;
+    if (description !== (task.description ?? "")) changes.description = description;
     if (status !== task.status) changes.status = status;
     if (assigneeEmail !== (task.assignee?.email ?? "")) changes.assigneeEmail = assigneeEmail;
     if (startDate !== task.startDate) changes.startDate = startDate;
@@ -75,6 +77,17 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
           <label className="block space-y-1.5 text-sm">
             <span className="text-muted-foreground">Nome</span>
             <Input name="title" defaultValue={task.title} required maxLength={200} />
+          </label>
+          <label className="block space-y-1.5 text-sm">
+            <span className="text-muted-foreground">Descrição</span>
+            <Textarea
+              name="description"
+              defaultValue={task.description ?? ""}
+              rows={4}
+              maxLength={DESCRIPTION_MAX}
+              placeholder="O que precisa ser feito, links, observações…"
+              className="max-h-64 min-h-24"
+            />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1.5 text-sm">

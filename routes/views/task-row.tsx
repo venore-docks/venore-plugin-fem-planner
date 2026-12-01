@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AlignLeft } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
 import type { Person, PlanTicket, TaskStatus, TaskView } from "../../contracts/types";
 import { dueLabel, formatDay } from "../../shared/dates";
@@ -72,7 +73,12 @@ export function TaskRow({
   /** Subtítulo do diálogo da tarefa (o nome do planner). */
   planLabel?: string;
 }) {
-  const title = <span className={cn("block truncate text-sm font-medium", task.status === "done" ? "text-muted-foreground" : "text-foreground")}>{task.title}</span>;
+  const title = (
+    <span className={cn("flex min-w-0 items-center gap-1.5 text-sm font-medium", task.status === "done" ? "text-muted-foreground" : "text-foreground")}>
+      <span className="truncate">{task.title}</span>
+      {task.description && <AlignLeft className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label="Tem descrição" />}
+    </span>
+  );
   const meta = <TaskMeta task={task} today={today} plan={plan} />;
   return (
     <li className={cn("flex gap-2 px-4 py-3", compact ? "items-center" : "flex-col sm:flex-row sm:items-center sm:gap-4")}>

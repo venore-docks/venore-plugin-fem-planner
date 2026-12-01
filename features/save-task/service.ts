@@ -11,6 +11,8 @@ import { isTaskStatus } from "../../shared/tasks";
 /** Campos de uma mudança, já validados no handler. `assigneeEmail` "" = sem responsável. */
 export type TaskChanges = {
   title?: string;
+  /** "" = sem descrição. */
+  description?: string;
   status?: TaskStatus;
   assigneeEmail?: string;
   startDate?: string | null;
@@ -43,6 +45,7 @@ export async function addTask(viewer: Person, input: { planId: string; title: st
 function undoOf(task: TaskRow, changes: TaskChanges): TaskChanges {
   const undo: TaskChanges = {};
   if (changes.title !== undefined) undo.title = task.title;
+  if (changes.description !== undefined) undo.description = task.description ?? "";
   if (changes.status !== undefined) undo.status = isTaskStatus(task.status) ? task.status : "todo";
   if (changes.assigneeEmail !== undefined) undo.assigneeEmail = task.assigneeEmail ?? "";
   if (changes.startDate !== undefined) undo.startDate = task.startDate;
@@ -60,6 +63,7 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
   await joinOnChange(target.data, viewer);
   const patch: TaskPatch = {
     title: changes.title,
+    description: changes.description === undefined ? undefined : changes.description || null,
     status: changes.status,
     assignee,
     startDate: changes.startDate,

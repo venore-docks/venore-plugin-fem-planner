@@ -25,6 +25,8 @@ export type TaskView = {
   id: string;
   planId: string;
   title: string;
+  /** Texto livre (com quebras de linha); null = sem descrição. */
+  description: string | null;
   status: TaskStatus;
   assignee: Person | null;
   /** AAAA-MM-DD */

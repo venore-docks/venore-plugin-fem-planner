@@ -1,0 +1,1 @@
+ALTER TABLE "planner"."tasks" ADD COLUMN "description" text;

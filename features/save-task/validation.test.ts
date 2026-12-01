@@ -20,6 +20,13 @@ describe("parseTaskChanges", () => {
     expect(parseTaskChanges({ startDate: "2026-12-05", dueDate: "2026-12-01" })).toEqual({ ok: false, message: "O início vem depois da entrega." });
   });
 
+  it("descrição: mantém as quebras de linha, junta linhas em branco e \"\" ou null apagam", () => {
+    expect(parseTaskChanges({ description: "  Passo 1  \r\n\r\n\r\n\r\nPasso 2\n  " })).toEqual({ ok: true, value: { description: "Passo 1\n\nPasso 2" } });
+    expect(parseTaskChanges({ description: "   " })).toEqual({ ok: true, value: { description: "" } });
+    expect(parseTaskChanges({ description: null })).toEqual({ ok: true, value: { description: "" } });
+    expect(parseTaskChanges({ description: 3 })).toEqual({ ok: false, message: "Descrição inválida." });
+  });
+
   it("isId", () => {
     expect(isId("a1")).toBe(true);
     expect(isId("")).toBe(false);

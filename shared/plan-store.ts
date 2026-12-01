@@ -90,6 +90,7 @@ export async function insertTask(input: { planId: string; title: string; assigne
 
 export type TaskPatch = {
   title?: string;
+  description?: string | null;
   status?: TaskStatus;
   assignee?: Person | null;
   startDate?: string | null;
@@ -103,6 +104,7 @@ export async function updateTask(taskId: string, planId: string, patch: TaskPatc
       .update(tasks)
       .set({
         ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.description !== undefined ? { description: patch.description } : {}),
         ...(patch.status !== undefined ? { status: patch.status, doneAt: patch.status === "done" ? now : null } : {}),
         ...(patch.assignee !== undefined ? { assigneeEmail: patch.assignee?.email ?? null, assigneeName: patch.assignee?.name ?? null } : {}),
         ...(patch.startDate !== undefined ? { startDate: patch.startDate } : {}),

@@ -1,5 +1,5 @@
 import { isIsoDay } from "../../shared/dates";
-import { cleanTitle, isTaskStatus, normalizeEmail } from "../../shared/tasks";
+import { DESCRIPTION_MAX, cleanDescription, cleanTitle, isTaskStatus, normalizeEmail } from "../../shared/tasks";
 import type { TaskChanges } from "./service";
 
 // Validação dos campos de uma tarefa vindos do navegador. Puro.
@@ -18,6 +18,12 @@ export function parseTaskChanges(raw: Record<string, unknown>): Parsed<TaskChang
     const title = cleanTitle(raw.title);
     if (!title) return { ok: false, message: "A tarefa precisa de um nome." };
     changes.title = title;
+  }
+  if (raw.description !== undefined) {
+    const description = raw.description === null ? "" : raw.description;
+    if (typeof description !== "string") return { ok: false, message: "Descrição inválida." };
+    if (description.length > DESCRIPTION_MAX * 2) return { ok: false, message: "A descrição está longa demais." };
+    changes.description = cleanDescription(description);
   }
   if (raw.status !== undefined) {
     if (!isTaskStatus(raw.status)) return { ok: false, message: "Etapa inválida." };

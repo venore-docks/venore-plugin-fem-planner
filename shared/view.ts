@@ -15,6 +15,7 @@ export function toTaskView(row: TaskRow, today: string): TaskView {
     id: row.id,
     planId: row.planId,
     title: row.title,
+    description: row.description,
     status,
     assignee: row.assigneeEmail ? { email: row.assigneeEmail, name: row.assigneeName ?? row.assigneeEmail } : null,
     startDate: row.startDate,

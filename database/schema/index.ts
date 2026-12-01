@@ -53,6 +53,8 @@ export const tasks = plannerSchema.table(
       .notNull()
       .references(() => plans.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    // Texto livre, com quebras de linha. null = sem descrição.
+    description: text("description"),
     status: text("status").notNull().default("todo"),
     assigneeEmail: text("assignee_email"),
     assigneeName: text("assignee_name"),

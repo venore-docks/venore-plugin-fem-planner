@@ -44,6 +44,20 @@ export function cleanTitle(value: unknown): string | null {
   return title.length > 0 ? title : null;
 }
 
+export const DESCRIPTION_MAX = 4000;
+
+/** Descrição limpa: mantém as quebras de linha (no máximo uma linha em branco seguida), tira espaços nas pontas. "" = sem descrição. */
+export function cleanDescription(value: string): string {
+  return value
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, DESCRIPTION_MAX);
+}
+
 export function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
 }
