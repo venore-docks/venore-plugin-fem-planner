@@ -49,6 +49,11 @@ export async function updatePlan(planId: string, patch: { title?: string; ticket
     .where(eq(plans.id, planId));
 }
 
+/** Apaga o plano; tarefas e participantes vão junto (FK com cascade). */
+export async function deletePlan(planId: string): Promise<void> {
+  await db.delete(plans).where(eq(plans.id, planId));
+}
+
 export async function listMembers(planId: string): Promise<Person[]> {
   return db.select({ email: planMembers.email, name: planMembers.name }).from(planMembers).where(eq(planMembers.planId, planId)).orderBy(asc(planMembers.addedAt));
 }

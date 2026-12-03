@@ -1,6 +1,6 @@
 {
   "name": "@venore/plugin-planner",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Planner: planos com tarefas, responsáveis e prazos (plugin do Venore Docks). Funciona sozinho e, com o Colabora, dentro dos chamados.",
   "repository": {
     "type": "git",

@@ -43,7 +43,7 @@ function PlanRow({ plan, href, today }: { plan: PlanSummary; href: string; today
   const percent = plan.total === 0 ? 0 : Math.round((plan.done / plan.total) * 100);
   return (
     <li>
-      <Link href={href} className="group flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none">
+      <Link href={href} className="group flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="block truncate text-sm font-medium text-foreground">{plan.title}</span>
           <span className="block truncate text-xs text-muted-foreground">

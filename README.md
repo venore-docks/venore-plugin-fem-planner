@@ -5,7 +5,8 @@ andamento, Concluídas), em **quadro** ou em **cronograma**.
 
 - **Sozinho:** a tela própria fica em `/planner`. Não há item no menu principal; o link é dado a quem precisa.
 - **Com o Colabora:** a equipe entra pela aba **Planner** do Colabora (`/colabora/planner`, também no app) e cada
-  chamado ganha a seção **Planner**, logo abaixo de "Chamados filhos". O planner criado no chamado aparece também na
+  chamado ganha o bloco **Planner** no topo da conversa (recolhe; "Editar planner" abre o planner num diálogo, sem sair
+  do chamado). O planner criado no chamado aparece também na
   aba Planner. O Colabora é dependência opcional: sem ele, só há planners avulsos.
 
 ## Quem vê o quê

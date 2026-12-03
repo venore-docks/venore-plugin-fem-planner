@@ -17,7 +17,7 @@ export async function getPlan(viewer: Person, planId: string): Promise<Operation
   return { success: true, data: toPlanDetail(plan, members, rows, context, todayIso()) };
 }
 
-// No chamado, a página e a barra contextual mostram a seção na mesma requisição: uma leitura do banco por chamado.
+// Uma leitura do banco por chamado e por requisição, mesmo que a seção seja desenhada mais de uma vez.
 const readTicketPlan = cache(async (ticketId: number) => {
   const plan = await findPlanByTicket(ticketId);
   if (!plan) return null;

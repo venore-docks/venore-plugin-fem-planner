@@ -9,7 +9,7 @@ import { DESCRIPTION_MAX, STATUS_LABEL, TASK_STATUSES, cleanDescription } from "
 import { changeTaskAction, removeTaskAction } from "../actions";
 import { useTaskChange } from "./use-undo-toast";
 
-const FIELD = "flex h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const FIELD = "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 // Detalhe da tarefa: o título e os metadados da linha abrem este diálogo. Selects nativos (o Select do Radix dentro de
 // Dialog consome o primeiro clique no botão seguinte). Salvar manda só o que mudou e oferece "Desfazer". Excluir pede

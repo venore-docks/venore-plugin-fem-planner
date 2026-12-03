@@ -6,6 +6,7 @@ import { planHref, withQuery } from "../../shared/links";
 import { STAGES, buildGantt, sortTasks } from "../../shared/tasks";
 import { AddMemberDialog } from "../ui/add-member-dialog";
 import { AddTaskForm } from "../ui/add-task-form";
+import { DeletePlanButton } from "../ui/delete-plan-button";
 import { LIST_CLASS, STAGE_DOT, TaskRow } from "./task-row";
 
 export type PlanView = "etapa" | "quadro" | "cronograma";
@@ -175,6 +176,9 @@ export function PlanBoard({ plan, links, view }: { plan: PlanDetail; links: Plan
       </div>
       <ViewTabs base={base} view={view} />
       {view === "quadro" ? <Board plan={plan} /> : view === "cronograma" ? <Timeline plan={plan} /> : <ByStage plan={plan} />}
+      <div className="border-t pt-4">
+        <DeletePlanButton planId={plan.id} taskCount={plan.total} redirectTo={links.home} />
+      </div>
     </div>
   );
 }

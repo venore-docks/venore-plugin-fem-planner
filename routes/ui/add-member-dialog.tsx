@@ -68,7 +68,7 @@ export function AddMemberDialog({ planId, memberEmails }: { planId: string; memb
                     type="button"
                     disabled={adding}
                     onClick={() => add(person)}
-                    className="flex w-full flex-col items-start px-4 py-2.5 text-start hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                    className="flex w-full flex-col items-start px-4 py-2.5 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                   >
                     <span className="text-sm font-medium text-foreground">{person.name}</span>
                     <span className="text-xs text-muted-foreground">{person.email}</span>

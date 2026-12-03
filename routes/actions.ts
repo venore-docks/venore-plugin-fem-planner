@@ -1,6 +1,7 @@
 "use server";
 
 import { createPlanHandler } from "../features/create-plan/handler";
+import { deletePlanHandler } from "../features/delete-plan/handler";
 import { addPlanMemberHandler, searchPeopleHandler } from "../features/people/handler";
 import { addTaskHandler, changeTaskHandler, removeTaskHandler } from "../features/save-task/handler";
 import type { TaskChanges, TaskUndo } from "../features/save-task/service";
@@ -16,6 +17,10 @@ function toResult<T>(result: { success: true; data: T } | { success: false; erro
 
 export async function createPlanAction(input: { title?: string; ticketId?: number }): Promise<PlannerActionResult<{ planId: string; created: boolean }>> {
   return toResult(await createPlanHandler(input));
+}
+
+export async function deletePlanAction(input: { planId: string }): Promise<PlannerActionResult<{ ticketId: number | null }>> {
+  return toResult(await deletePlanHandler(input));
 }
 
 export async function addTaskAction(input: { planId: string; title: string; assigneeEmail?: string; dueDate?: string | null }): Promise<PlannerActionResult<{ taskId: string }>> {

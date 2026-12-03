@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.0
+
+### Novidades
+- **Excluir planner**: no fim da página do planner e no rodapé do diálogo "Editar planner" do chamado. Pede um segundo
+  clique (que diz quantas tarefas vão junto); tarefas e participantes são apagados com ele. Pode excluir quem pode
+  mexer no planner (participante, ou equipe do chamado num planner de chamado). O chamado fica sem planner e pode
+  ganhar outro.
+- **Bloco do chamado em cartão que recolhe**: `TicketPlannerSection` virou um cartão para o topo da conversa (o
+  Colabora v1.28.0 o põe lá). O cabeçalho recolhe e abre a lista; a escolha fica no navegador e vale para todos os
+  chamados. Sem planner, uma linha só com "Criar planner".
+
+### Ajustes
+- Acompanha o tema Aurora 0.2.7/0.2.8 e o Colabora v1.26.2: os `<select>` e campos de data do detalhe da tarefa usam
+  `border-input bg-background` (como o `AgentSelect` do Colabora; a borda de campo passou a ter contraste próprio) e o
+  hover das linhas usa `bg-muted` cheio (o `/50` quase não aparecia no modo claro).
+
 ## v0.2.0
 
 ### Novidades
