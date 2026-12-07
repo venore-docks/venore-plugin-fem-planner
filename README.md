@@ -22,7 +22,7 @@ tarefa. Num planner avulso, só os participantes; "Adicionar pessoa" procura con
 
 ## Instalar
 
-No core, como os outros plugins: dependência `@venore/plugin-planner` por tag no `package.json`, registros
+No core, como os outros plugins: dependência `@venore/plugin-fem-planner` por tag no `package.json`, registros
 regenerados e o plugin ativado em `/admin/plugins`. O core aplica a migration (schema `planner`) ao instalar.
 
 ## Desenvolvimento

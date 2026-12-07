@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.1
+
+- Pacote renomeado para `@venore/plugin-fem-planner` (repositório `venore-docks/venore-plugin-fem-planner`). A key
+  continua `planner` (`"venore": { "key": "planner" }` no `package.json`): URLs, permissões, schema e dados não
+  mudam. Nome visível segue "Planner".
+
 ## v0.3.0
 
 ### Novidades

@@ -1,10 +1,13 @@
 {
-  "name": "@venore/plugin-planner",
-  "version": "0.3.0",
+  "name": "@venore/plugin-fem-planner",
+  "version": "0.3.1",
+  "venore": {
+    "key": "planner"
+  },
   "description": "Planner: planos com tarefas, responsáveis e prazos (plugin do Venore Docks). Funciona sozinho e, com o Colabora, dentro dos chamados.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/venore-docks/venore-plugin-planner.git"
+    "url": "git+https://github.com/venore-docks/venore-plugin-fem-planner.git"
   },
   "license": "MIT",
   "private": true,

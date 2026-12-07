@@ -1,7 +1,7 @@
-# @venore/plugin-planner — instruções para o Claude
+# @venore/plugin-fem-planner — instruções para o Claude
 
-Plugin do Venore Docks, instalado no core como dependência git (`@venore/plugin-planner`, repositório
-`venore-docks/venore-plugin-planner`). Este repo não roda sozinho: typecheck, lint, testes e build rodam **a partir do
+Plugin do Venore Docks, instalado no core como dependência git (`@venore/plugin-fem-planner`, repositório
+`venore-docks/venore-plugin-fem-planner`). Este repo não roda sozinho: typecheck, lint, testes e build rodam **a partir do
 core**. Visão geral: `README.md`.
 
 ## Regras de arquitetura
@@ -42,11 +42,11 @@ Testes unitários (puros) com o core em `../venore-docks`, sempre pelo PowerShel
 
 ```powershell
 $env:CORE_DIR = "C:\dev\venore\venore-docks"; Set-Location C:\dev\venore\venore-docks
-npx vitest run --config C:\dev\venore\venore-plugin-planner\tests\vitest.unit.config.ts --reporter=dot
+npx vitest run --config C:\dev\venore\venore-plugin-fem-planner\tests\vitest.unit.config.ts --reporter=dot
 ```
 
 (O `node_modules` do plugin precisa ser um junction para o do core enquanto roda.) Typecheck e lint: com o plugin
-apontado no core (`node_modules/@venore/plugin-planner` → este repo, `npm run gen:registries`) e o `tsc`/`eslint` do core.
+apontado no core (`node_modules/@venore/plugin-fem-planner` → este repo, `npm run gen:registries`) e o `tsc`/`eslint` do core.
 
 ## Versão
 
