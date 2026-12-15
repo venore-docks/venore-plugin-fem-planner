@@ -1,9 +1,16 @@
 // Tipos públicos do Planner (também os que o Colabora usa ao renderizar as telas do Planner na moldura dele).
 
+import type { PlanPermissions, PlanRole, StoredRole, TaskPermissions } from "../shared/access";
+
+export type { PlanPermissions, PlanRole, StoredRole, TaskPermissions };
+
 export type TaskStatus = "todo" | "doing" | "done";
 
 /** Uma pessoa, identificada pelo e-mail (minúsculo). */
 export type Person = { email: string; name: string };
+
+/** Participante de um planner, com o papel guardado. */
+export type Member = Person & { role: StoredRole };
 
 /** Cópia do chamado do Colabora a que o plano está ligado. */
 export type PlanTicket = { id: number; number: string; title: string; group: string };
@@ -36,6 +43,8 @@ export type TaskView = {
   /** Não concluída e com entrega antes de hoje. */
   late: boolean;
   position: number;
+  /** O que quem está vendo pode fazer nesta tarefa (o servidor confere de novo em cada ação). */
+  can: TaskPermissions;
 };
 
 export type PlanSummary = {
@@ -62,8 +71,12 @@ export type PlanDetail = {
   title: string;
   ticket: PlanTicket | null;
   createdBy: Person;
-  members: Person[];
-  /** Quem pode receber tarefa: participantes + equipe do chamado. */
+  /** O papel de quem está vendo. O convidado de tarefa recebe só as tarefas dele, sem pessoas. */
+  role: Exclude<PlanRole, "none">;
+  can: PlanPermissions;
+  me: Person;
+  members: Member[];
+  /** Quem aparece na lista de responsáveis: participantes + equipe do chamado. */
   people: Person[];
   tasks: TaskView[];
   done: number;

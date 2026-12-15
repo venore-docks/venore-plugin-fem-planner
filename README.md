@@ -11,14 +11,22 @@ andamento, Concluídas), em **quadro** ou em **cronograma**.
 
 ## Quem vê o quê
 
-| Pessoa | Vê |
-|---|---|
-| Participante (quem criou, quem recebeu tarefa, quem foi adicionado) | o planner na área do Planner e mexe nele |
-| Equipe do chamado (responsável, agentes e gestor do setor) | o planner do chamado, no chamado e pelo link; vira participante na primeira mudança |
-| Solicitante do chamado | nada |
+| Papel | Vê | Pode |
+|---|---|---|
+| Dono (quem criou ou recebeu a posse) | tudo | tudo: excluir o planner, passar a posse, mudar papéis, convidar e tirar pessoas |
+| Gestor | tudo | criar e editar qualquer tarefa, convidar e tirar membros; não exclui o planner |
+| Membro | tudo | criar tarefas, editar as dele (as que criou ou que estão com ele) e mudar a etapa de qualquer uma |
+| Convidado de tarefa (recebeu tarefa sem participar) | só as tarefas dele, com o nome do planner | mudar a etapa e a descrição da tarefa dele |
+| Solicitante do chamado | nada | nada |
 
-As pessoas são identificadas pelo e-mail. Num planner de chamado, qualquer pessoa da equipe do setor pode receber
-tarefa. Num planner avulso, só os participantes; "Adicionar pessoa" procura contas aprovadas do portal.
+As pessoas são identificadas pelo e-mail. O responsável de uma tarefa pode ser qualquer conta aprovada do portal: quem
+não participa do planner vira convidado de tarefa, não membro.
+
+- **Planner avulso:** quem cria é o dono. Os papéis ficam em "Gerenciar pessoas" (convidar, tirar, membro ↔ gestor,
+  passar a posse).
+- **Planner de chamado:** o Colabora manda. Quem o Colabora diz que é da equipe do chamado (o responsável e os gestores
+  do setor) é gestor do planner, e dono se foi quem criou. Qualquer outra pessoa é, no máximo, convidada de tarefa. Se
+  o chamado é realocado ou muda de setor, os gestores mudam junto, na leitura seguinte.
 
 ## Instalar
 

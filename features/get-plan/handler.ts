@@ -18,5 +18,7 @@ export const getPlanHandler = cache(async (planId: string): Promise<OperationRes
 // Só para o Colabora (servidor), que já checou a equipe do chamado.
 export async function getTicketPlanHandler(context: TicketContext): Promise<OperationResult<PlanDetail | null>> {
   if (!Number.isInteger(context.ticket.id) || context.ticket.id <= 0) return { success: true, data: null };
-  return getTicketPlan(context);
+  const viewer = await getViewer();
+  if (!viewer.success) return viewer;
+  return getTicketPlan(viewer.data, context);
 }

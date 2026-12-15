@@ -1,15 +1,21 @@
-import type { PlanDetail, PlanTicket, Person, TaskStatus, TaskView, TicketContext } from "../contracts/types";
+import type { Member, PlanDetail, PlanTicket, Person, TaskStatus, TaskView, TicketContext } from "../contracts/types";
+import { planPermissions, seesWholePlan, taskPermissions, type PlanRole, type TaskPermissions } from "./access";
 import type { PlanRow, TaskRow } from "./plan-store";
 import { finalDue, isLate, isTaskStatus, mergePeople, progress } from "./tasks";
 
-// Linhas do banco → DTOs das telas. Sem regra além de formatar.
+// Linhas do banco → DTOs das telas. A única regra aqui é o recorte por papel (o convidado recebe só as tarefas dele).
 
 export function ticketOf(plan: PlanRow): PlanTicket | null {
   if (plan.ticketId === null) return null;
   return { id: plan.ticketId, number: plan.ticketNumber ?? String(plan.ticketId), title: plan.ticketTitle ?? "", group: plan.ticketGroup ?? "" };
 }
 
-export function toTaskView(row: TaskRow, today: string): TaskView {
+/** O que `viewerEmail`, com o papel `role` no planner, pode numa tarefa. */
+export function taskCan(row: Pick<TaskRow, "assigneeEmail" | "createdByEmail">, role: PlanRole, viewerEmail: string): TaskPermissions {
+  return taskPermissions(role, { isAssignee: row.assigneeEmail === viewerEmail, isCreator: row.createdByEmail === viewerEmail });
+}
+
+export function toTaskView(row: TaskRow, today: string, can: TaskPermissions): TaskView {
   const status: TaskStatus = isTaskStatus(row.status) ? row.status : "todo";
   return {
     id: row.id,
@@ -22,19 +28,36 @@ export function toTaskView(row: TaskRow, today: string): TaskView {
     dueDate: row.dueDate,
     late: isLate(status, row.dueDate, today),
     position: row.position,
+    can,
   };
 }
 
-export function toPlanDetail(plan: PlanRow, members: Person[], rows: TaskRow[], context: TicketContext | null, today: string): PlanDetail {
-  const taskViews = rows.map((row) => toTaskView(row, today));
+export function toPlanDetail(input: {
+  plan: PlanRow;
+  members: Member[];
+  rows: TaskRow[];
+  context: TicketContext | null;
+  role: Exclude<PlanRole, "none">;
+  viewer: Person;
+  today: string;
+}): PlanDetail {
+  const { plan, context, role, viewer, today } = input;
+  const whole = seesWholePlan(role);
+  const taskViews = input.rows.flatMap((row) => {
+    const can = taskCan(row, role, viewer.email);
+    return can.view ? [toTaskView(row, today, can)] : [];
+  });
   const { done, total } = progress(taskViews);
   return {
     id: plan.id,
     title: plan.title,
     ticket: context?.ticket ?? ticketOf(plan),
     createdBy: { email: plan.createdByEmail, name: plan.createdByName },
-    members,
-    people: mergePeople(members, context?.people ?? []),
+    role,
+    can: planPermissions(role, plan.ticketId !== null),
+    me: viewer,
+    members: whole ? input.members : [],
+    people: whole ? mergePeople(input.members, context?.people ?? []) : [],
     tasks: taskViews,
     done,
     total,

@@ -2,10 +2,10 @@
 
 import { createPlanHandler } from "../features/create-plan/handler";
 import { deletePlanHandler } from "../features/delete-plan/handler";
-import { addPlanMemberHandler, searchPeopleHandler } from "../features/people/handler";
+import { addPlanMemberHandler, changeMemberRoleHandler, giveOwnershipHandler, removePlanMemberHandler, searchPeopleHandler } from "../features/people/handler";
 import { addTaskHandler, changeTaskHandler, removeTaskHandler } from "../features/save-task/handler";
 import type { TaskChanges, TaskUndo } from "../features/save-task/service";
-import type { Person } from "../contracts/types";
+import type { Person, StoredRole } from "../contracts/types";
 
 // Ações das telas do Planner (todas as molduras: Colabora no portal e no app, e a tela própria /planner). Toda regra e
 // autorização ficam no handler; aqui só o formato para o navegador. A tela chama router.refresh() depois.
@@ -41,4 +41,16 @@ export async function searchPeopleAction(input: { query: string }): Promise<Plan
 
 export async function addPlanMemberAction(input: { planId: string; email: string }): Promise<PlannerActionResult<Person>> {
   return toResult(await addPlanMemberHandler(input));
+}
+
+export async function removePlanMemberAction(input: { planId: string; email: string }): Promise<PlannerActionResult<Person>> {
+  return toResult(await removePlanMemberHandler(input));
+}
+
+export async function changeMemberRoleAction(input: { planId: string; email: string; role: "manager" | "member" }): Promise<PlannerActionResult<{ previous: StoredRole }>> {
+  return toResult(await changeMemberRoleHandler(input));
+}
+
+export async function giveOwnershipAction(input: { planId: string; email: string }): Promise<PlannerActionResult<Person>> {
+  return toResult(await giveOwnershipHandler(input));
 }

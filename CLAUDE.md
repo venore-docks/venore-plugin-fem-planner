@@ -23,9 +23,11 @@ Fila "Em aberto", ações sem confirmação com "Desfazer" no aviso, `<select>` 
 - **As molduras são de quem chama.** `PlannerHome`, `PlanBoard` e `TicketPlannerSection` só desenham o conteúdo; título,
   abas, "voltar" e "Novo planner" ficam na moldura (a do Colabora ou a de `routes/standalone/pages.tsx`). Os endereços
   vêm em `PlannerLinks` (textos, atravessam para o cliente).
-- **Acesso** (`shared/access.ts`, puro): participante, ou equipe do chamado num planner de chamado. Sem acesso responde
-  "não encontrado". Toda mudança passa por `loadAccessiblePlan` (`shared/plan-access.ts`); quem é da equipe e mexe vira
-  participante; quem recebe tarefa também.
+- **Acesso por papel** (`shared/access.ts`, puro): dono, gestor, membro e convidado de tarefa (tabela no `README.md`).
+  Sem papel responde "não encontrado". Toda leitura e mudança passa por `loadAccessiblePlan` (`shared/plan-access.ts`),
+  que devolve o papel; cada service confere `planPermissions`/`taskPermissions` e a tela só esconde o que o servidor já
+  recusa. Quem recebe tarefa NÃO vira participante (é convidado, calculado pelas tarefas). Num planner de chamado o
+  papel vem do Colabora a cada leitura; a linha em `plan_members` só faz o planner aparecer na área do Planner.
 - **`TicketPlannerSection` confia no `context`** que o Colabora passa (chamada servidor → servidor, depois da checagem
   dele). As ações vindas do navegador nunca confiam: revalidam pelo barrel do Colabora.
 - **Pessoas = e-mail minúsculo** (`normalizeEmail`). A equipe do chamado vem do Zammad (via Colabora), casada pelo
@@ -33,7 +35,7 @@ Fila "Em aberto", ações sem confirmação com "Desfazer" no aviso, `<select>` 
 - **Datas** são dias (AAAA-MM-DD) no fuso de São Paulo (`shared/dates.ts`). "Atrasada" = não concluída e entrega antes
   de hoje.
 - **Banco**: schema `planner` (`database/schema/index.ts`); acesso só por `shared/plan-store.ts`. Migration nova: mudar o
-  schema e rodar `powershell -NoProfile -File scripts\db-generate.ps1 -Name <nome>` (nunca editar `_journal.json`).
+  schema e rodar `powershell -NoProfile -File scripts\db-generate.ps1 -Name <nome>` (nunca editar `_journal.json`). Toda migration nova ganha o SQL de reversão em `migrations/down/` (aplicado à mão; o drizzle não tem volta).
   Scripts `.ps1` só em ASCII.
 
 ## Verificar

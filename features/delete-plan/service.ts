@@ -1,15 +1,16 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { Person } from "../../contracts/types";
-import { loadAccessiblePlan } from "../../shared/plan-access";
+import { planPermissions } from "../../shared/access";
+import { FORBIDDEN, loadAccessiblePlan } from "../../shared/plan-access";
 import { deletePlan } from "../../shared/plan-store";
 
-// Apagar um planner: quem pode mexer nele (participante, ou equipe do chamado num planner de chamado) pode apagá-lo,
-// como já pode apagar cada tarefa. Não tem volta: a tela pede um segundo clique. O chamado fica sem planner e pode
-// ganhar um novo.
+// Apagar um planner: só o dono (quem criou ou recebeu a posse). Não tem volta: a tela pede um segundo clique. O chamado
+// fica sem planner e pode ganhar um novo.
 export async function removePlan(viewer: Person, planId: string): Promise<OperationResult<{ ticketId: number | null }>> {
   const target = await loadAccessiblePlan(planId, viewer);
   if (!target.success) return target;
+  if (!planPermissions(target.data.role, target.data.plan.ticketId !== null).deletePlan) return FORBIDDEN("Só o dono exclui o planner.");
   await deletePlan(target.data.plan.id);
   return { success: true, data: { ticketId: target.data.plan.ticketId } };
 }

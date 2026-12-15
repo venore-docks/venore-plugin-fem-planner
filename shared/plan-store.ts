@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
 import { planMembers, plans, tasks } from "../database/schema";
-import type { Person, PlanTicket, TaskStatus } from "../contracts/types";
+import type { Member, Person, PlanTicket, TaskStatus } from "../contracts/types";
+import { isStoredRole, type StoredRole } from "./access";
 
 // Único ponto de acesso ao banco do Planner (schema `planner`). Sem regra de negócio: quem decide é o service.
 
@@ -33,7 +34,7 @@ export async function insertPlan(input: { title: string; ticket: PlanTicket | nu
         createdByName: input.createdBy.name,
       })
       .returning();
-    await tx.insert(planMembers).values({ planId: row.id, email: input.createdBy.email, name: input.createdBy.name }).onConflictDoNothing();
+    await tx.insert(planMembers).values({ planId: row.id, email: input.createdBy.email, name: input.createdBy.name, role: "owner" }).onConflictDoNothing();
     return row;
   });
 }
@@ -54,12 +55,41 @@ export async function deletePlan(planId: string): Promise<void> {
   await db.delete(plans).where(eq(plans.id, planId));
 }
 
-export async function listMembers(planId: string): Promise<Person[]> {
-  return db.select({ email: planMembers.email, name: planMembers.name }).from(planMembers).where(eq(planMembers.planId, planId)).orderBy(asc(planMembers.addedAt));
+export async function listMembers(planId: string): Promise<Member[]> {
+  const rows = await db
+    .select({ email: planMembers.email, name: planMembers.name, role: planMembers.role })
+    .from(planMembers)
+    .where(eq(planMembers.planId, planId))
+    .orderBy(asc(planMembers.addedAt));
+  return rows.map((row) => ({ email: row.email, name: row.name, role: isStoredRole(row.role) ? row.role : "member" }));
 }
 
+/** Entra como membro. Quem já participa fica como está (o papel não muda). */
 export async function addMember(planId: string, person: Person): Promise<void> {
-  await db.insert(planMembers).values({ planId, email: person.email, name: person.name }).onConflictDoNothing();
+  await db.insert(planMembers).values({ planId, email: person.email, name: person.name, role: "member" }).onConflictDoNothing();
+}
+
+export async function removeMember(planId: string, email: string): Promise<void> {
+  await db.delete(planMembers).where(and(eq(planMembers.planId, planId), eq(planMembers.email, email)));
+}
+
+export async function setMemberRole(planId: string, email: string, role: StoredRole): Promise<void> {
+  await db.update(planMembers).set({ role }).where(and(eq(planMembers.planId, planId), eq(planMembers.email, email)));
+}
+
+/** Passa a posse: o novo dono vira owner e o antigo fica como gestor, numa transação (nunca dois donos, nunca nenhum). */
+export async function transferOwnership(planId: string, fromEmail: string, toEmail: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.update(planMembers).set({ role: "manager" }).where(and(eq(planMembers.planId, planId), eq(planMembers.email, fromEmail)));
+    await tx.update(planMembers).set({ role: "owner" }).where(and(eq(planMembers.planId, planId), eq(planMembers.email, toEmail)));
+    await tx.update(plans).set({ updatedAt: new Date() }).where(eq(plans.id, planId));
+  });
+}
+
+/** A pessoa tem alguma tarefa (de qualquer etapa) neste plano? É o que faz dela convidada de tarefa. */
+export async function hasTaskOf(planId: string, email: string): Promise<boolean> {
+  const [row] = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.planId, planId), eq(tasks.assigneeEmail, email))).limit(1);
+  return row !== undefined;
 }
 
 export async function listTasks(planId: string): Promise<TaskRow[]> {
@@ -71,7 +101,7 @@ export async function findTask(taskId: string): Promise<TaskRow | null> {
   return row ?? null;
 }
 
-export async function insertTask(input: { planId: string; title: string; assignee: Person | null; dueDate: string | null }): Promise<TaskRow> {
+export async function insertTask(input: { planId: string; title: string; assignee: Person | null; dueDate: string | null; createdByEmail: string }): Promise<TaskRow> {
   return db.transaction(async (tx) => {
     const [{ next }] = await tx
       .select({ next: sql<number>`coalesce(max(${tasks.position}), -1) + 1` })
@@ -85,6 +115,7 @@ export async function insertTask(input: { planId: string; title: string; assigne
         assigneeEmail: input.assignee?.email ?? null,
         assigneeName: input.assignee?.name ?? null,
         dueDate: input.dueDate,
+        createdByEmail: input.createdByEmail,
         position: Number(next),
       })
       .returning();

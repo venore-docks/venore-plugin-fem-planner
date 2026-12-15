@@ -1,10 +1,17 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { Person } from "../../contracts/types";
+import type { Person, StoredRole } from "../../contracts/types";
 import { normalizeEmail } from "../../shared/tasks";
 import { getViewer } from "../../shared/viewer";
 import { isId } from "../save-task/validation";
-import { addPlanMember, searchPeople } from "./service";
+import { addPlanMember, changeMemberRole, giveOwnership, removePlanMember, searchPeople } from "./service";
+
+const INVALID = { success: false as const, error: { code: "VALIDATION", message: "Escolha uma pessoa da lista." } };
+
+function personInput(input: { planId?: unknown; email?: unknown }): { planId: string; email: string } | null {
+  if (!isId(input.planId) || typeof input.email !== "string" || !input.email.includes("@") || input.email.length > 320) return null;
+  return { planId: input.planId, email: normalizeEmail(input.email) };
+}
 
 export async function searchPeopleHandler(input: { query?: unknown }): Promise<OperationResult<Person[]>> {
   const query = typeof input.query === "string" ? input.query.trim().slice(0, 80) : "";
@@ -15,10 +22,34 @@ export async function searchPeopleHandler(input: { query?: unknown }): Promise<O
 }
 
 export async function addPlanMemberHandler(input: { planId?: unknown; email?: unknown }): Promise<OperationResult<Person>> {
-  if (!isId(input.planId) || typeof input.email !== "string" || !input.email.includes("@")) {
-    return { success: false, error: { code: "VALIDATION", message: "Escolha uma pessoa da lista." } };
-  }
+  const parsed = personInput(input);
+  if (!parsed) return INVALID;
   const viewer = await getViewer();
   if (!viewer.success) return viewer;
-  return addPlanMember(viewer.data, input.planId, normalizeEmail(input.email));
+  return addPlanMember(viewer.data, parsed.planId, parsed.email);
+}
+
+export async function removePlanMemberHandler(input: { planId?: unknown; email?: unknown }): Promise<OperationResult<Person>> {
+  const parsed = personInput(input);
+  if (!parsed) return INVALID;
+  const viewer = await getViewer();
+  if (!viewer.success) return viewer;
+  return removePlanMember(viewer.data, parsed.planId, parsed.email);
+}
+
+export async function changeMemberRoleHandler(input: { planId?: unknown; email?: unknown; role?: unknown }): Promise<OperationResult<{ previous: StoredRole }>> {
+  const parsed = personInput(input);
+  if (!parsed) return INVALID;
+  if (input.role !== "manager" && input.role !== "member") return { success: false, error: { code: "VALIDATION", message: "Papel inválido." } };
+  const viewer = await getViewer();
+  if (!viewer.success) return viewer;
+  return changeMemberRole(viewer.data, parsed.planId, parsed.email, input.role);
+}
+
+export async function giveOwnershipHandler(input: { planId?: unknown; email?: unknown }): Promise<OperationResult<Person>> {
+  const parsed = personInput(input);
+  if (!parsed) return INVALID;
+  const viewer = await getViewer();
+  if (!viewer.success) return viewer;
+  return giveOwnership(viewer.data, parsed.planId, parsed.email);
 }

@@ -4,9 +4,9 @@ import type { PlanDetail, PlannerLinks, TaskView } from "../../contracts/types";
 import { formatDay, formatWeekday } from "../../shared/dates";
 import { planHref, withQuery } from "../../shared/links";
 import { STAGES, buildGantt, sortTasks } from "../../shared/tasks";
-import { AddMemberDialog } from "../ui/add-member-dialog";
 import { AddTaskForm } from "../ui/add-task-form";
 import { DeletePlanButton } from "../ui/delete-plan-button";
+import { PeopleDialog } from "../ui/people-dialog";
 import { LIST_CLASS, STAGE_DOT, TaskRow } from "./task-row";
 
 export type PlanView = "etapa" | "quadro" | "cronograma";
@@ -56,7 +56,9 @@ function StageHeader({ status, label, count, hint }: { status: TaskView["status"
 // "Por etapa": uma seção por etapa, como a Fila "Em aberto" do Colabora. Etapa vazia não aparece. Também é o conteúdo
 // do diálogo "Editar planner" do chamado (ticket-section.tsx).
 export function ByStage({ plan }: { plan: PlanDetail }) {
-  if (plan.tasks.length === 0) return <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Nenhuma tarefa ainda. Escreva a primeira acima.</p>;
+  if (plan.tasks.length === 0) {
+    return <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{plan.can.addTask ? "Nenhuma tarefa ainda. Escreva a primeira acima." : "Nenhuma tarefa com você neste planner."}</p>;
+  }
   return (
     <div className="space-y-6">
       {STAGES.map((stage) => {
@@ -150,8 +152,23 @@ function Timeline({ plan }: { plan: PlanDetail }) {
   );
 }
 
+// Quem participa. Planner avulso: os nomes e o diálogo das pessoas (papéis, convidar, tirar, passar a posse). Planner de
+// chamado: só os nomes, porque as pessoas e os papéis vêm do chamado. Convidado de tarefa: o aviso do que ele vê.
+function PeopleLine({ plan }: { plan: PlanDetail }) {
+  if (plan.role === "guest") return <p className="text-xs text-muted-foreground">Você vê só as tarefas que estão com você neste planner.</p>;
+  const names = plan.members.map((member) => member.name).join(", ");
+  if (plan.ticket) return <p className="text-xs text-muted-foreground">{names ? `Participam: ${names}. ` : ""}Num planner de chamado, quem gerencia é a equipe do chamado.</p>;
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+      <span>Participam: {names}</span>
+      <span aria-hidden>·</span>
+      <PeopleDialog planId={plan.id} members={plan.members} me={plan.me.email} role={plan.role} can={plan.can} />
+    </p>
+  );
+}
+
 // Conteúdo de um planner: progresso, nova tarefa, pessoas e a visão escolhida. A moldura (título, voltar, "Abrir
-// chamado") é de quem chama.
+// chamado") é de quem chama. O que aparece segue o papel de quem vê (plan.can); o servidor confere de novo em cada ação.
 export function PlanBoard({ plan, links, view }: { plan: PlanDetail; links: PlannerLinks; view: PlanView }) {
   const percent = plan.total === 0 ? 0 : Math.round((plan.done / plan.total) * 100);
   const base = planHref(links, plan.id);
@@ -167,18 +184,16 @@ export function PlanBoard({ plan, links, view }: { plan: PlanDetail; links: Plan
             {plan.dueDate ? ` · entrega final ${formatDay(plan.dueDate, plan.today)}` : ""}
           </span>
         </div>
-        <AddTaskForm planId={plan.id} />
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-          <span>Participam: {plan.members.map((member) => member.name).join(", ")}</span>
-          <span aria-hidden>·</span>
-          <AddMemberDialog planId={plan.id} memberEmails={plan.members.map((member) => member.email)} />
-        </p>
+        {plan.can.addTask && <AddTaskForm planId={plan.id} />}
+        <PeopleLine plan={plan} />
       </div>
       <ViewTabs base={base} view={view} />
       {view === "quadro" ? <Board plan={plan} /> : view === "cronograma" ? <Timeline plan={plan} /> : <ByStage plan={plan} />}
-      <div className="border-t pt-4">
-        <DeletePlanButton planId={plan.id} taskCount={plan.total} redirectTo={links.home} />
-      </div>
+      {plan.can.deletePlan && (
+        <div className="border-t pt-4">
+          <DeletePlanButton planId={plan.id} taskCount={plan.total} redirectTo={links.home} />
+        </div>
+      )}
     </div>
   );
 }

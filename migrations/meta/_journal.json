@@ -15,6 +15,13 @@
       "when": 1796153726977,
       "tag": "0001_task_description",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797344296118,
+      "tag": "0002_roles_and_ticket_links",
+      "breakpoints": true
     }
   ]
 }

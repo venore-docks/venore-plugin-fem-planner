@@ -46,6 +46,7 @@ export async function TicketPlannerSection({ context, links }: { context: Ticket
       status={plan.total === 0 ? "nenhuma tarefa" : open > 0 ? `${open} de ${plan.total} em aberto` : "todas concluídas"}
       taskCount={plan.total}
       fullHref={planHref(links, plan.id)}
+      canDelete={plan.can.deletePlan}
       buttonLabel={plan.total === 0 ? "Adicionar tarefas" : "Editar planner"}
       moreLabel={plan.total > shown.length ? `Ver as ${plan.total} tarefas` : null}
       list={

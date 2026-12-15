@@ -1,40 +1,75 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Textarea } from "@venore/plugin-sdk/ui";
 import type { Person, TaskStatus, TaskView } from "../../contracts/types";
 import type { TaskChanges } from "../../features/save-task/service";
 import { DESCRIPTION_MAX, STATUS_LABEL, TASK_STATUSES, cleanDescription } from "../../shared/tasks";
-import { changeTaskAction, removeTaskAction } from "../actions";
+import { changeTaskAction, removeTaskAction, searchPeopleAction } from "../actions";
 import { useTaskChange } from "./use-undo-toast";
 
-const FIELD = "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const FIELD =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60";
+
+const OTHER = "__other";
 
 // Detalhe da tarefa: o título e os metadados da linha abrem este diálogo. Selects nativos (o Select do Radix dentro de
 // Dialog consome o primeiro clique no botão seguinte). Salvar manda só o que mudou e oferece "Desfazer". Excluir pede
-// um segundo clique, porque não tem volta.
+// um segundo clique, porque não tem volta. Cada campo segue `task.can` (o servidor confere de novo): quem não pode
+// editar vê o campo travado. O responsável pode ser alguém de fora do planner ("Outra pessoa do portal…"): essa pessoa
+// vira convidada de tarefa e vê só as tarefas dela.
 export function TaskDialog({ task, people, planLabel, children }: { task: TaskView; people: Person[]; planLabel?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [assignee, setAssignee] = useState(task.assignee?.email ?? "");
+  const [outsider, setOutsider] = useState<Person | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Person[]>([]);
+  const [searching, startSearch] = useTransition();
   const { busy, run, startTransition, router } = useTaskChange();
-  // O responsável atual entra na lista mesmo se saiu da equipe.
-  const options = task.assignee && !people.some((person) => person.email === task.assignee?.email) ? [...people, task.assignee] : people;
+  const { can } = task;
+
+  // O responsável atual entra na lista mesmo se não participa (convidado) ou saiu da equipe; idem a pessoa de fora
+  // recém-escolhida.
+  const options = [...people];
+  for (const extra of [task.assignee, outsider]) if (extra && !options.some((person) => person.email === extra.email)) options.push(extra);
+  const isGuest = assignee !== "" && assignee !== OTHER && !people.some((person) => person.email === assignee);
+
+  useEffect(() => {
+    if (assignee !== OTHER || query.trim().length < 2) return;
+    const timer = setTimeout(() => {
+      startSearch(async () => {
+        const result = await searchPeopleAction({ query });
+        setResults(result.ok ? result.data : []);
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [assignee, query]);
 
   function save(form: FormData) {
     const changes: TaskChanges = {};
-    const title = String(form.get("title") ?? "").trim();
-    const status = String(form.get("status")) as TaskStatus;
-    const assigneeEmail = String(form.get("assignee") ?? "");
-    const startDate = String(form.get("startDate") ?? "") || null;
-    const dueDate = String(form.get("dueDate") ?? "") || null;
-    const description = cleanDescription(String(form.get("description") ?? ""));
-    if (title !== task.title) changes.title = title;
-    if (description !== (task.description ?? "")) changes.description = description;
-    if (status !== task.status) changes.status = status;
-    if (assigneeEmail !== (task.assignee?.email ?? "")) changes.assigneeEmail = assigneeEmail;
-    if (startDate !== task.startDate) changes.startDate = startDate;
-    if (dueDate !== task.dueDate) changes.dueDate = dueDate;
+    if (can.edit) {
+      const title = String(form.get("title") ?? "").trim();
+      const startDate = String(form.get("startDate") ?? "") || null;
+      const dueDate = String(form.get("dueDate") ?? "") || null;
+      if (assignee === OTHER) {
+        toast.error("Escolha a pessoa na lista, ou volte o responsável.");
+        return;
+      }
+      if (title !== task.title) changes.title = title;
+      if (assignee !== (task.assignee?.email ?? "")) changes.assigneeEmail = assignee;
+      if (startDate !== task.startDate) changes.startDate = startDate;
+      if (dueDate !== task.dueDate) changes.dueDate = dueDate;
+    }
+    if (can.describe) {
+      const description = cleanDescription(String(form.get("description") ?? ""));
+      if (description !== (task.description ?? "")) changes.description = description;
+    }
+    if (can.advance) {
+      const status = String(form.get("status")) as TaskStatus;
+      if (status !== task.status) changes.status = status;
+    }
     if (Object.keys(changes).length === 0) {
       setOpen(false);
       return;
@@ -65,18 +100,23 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
       onOpenChange={(next) => {
         setOpen(next);
         setConfirmDelete(false);
+        // Ao abrir, o formulário volta ao que está salvo NESTA tarefa (nada digitado antes sobra).
+        setAssignee(task.assignee?.email ?? "");
+        setOutsider(null);
+        setQuery("");
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
-        <form action={save} className="space-y-4">
+        {/* key: o formulário é sempre o desta tarefa; autoComplete off: o navegador não repõe texto de outro formulário. */}
+        <form key={task.id} action={save} autoComplete="off" className="space-y-4">
           <DialogHeader>
             <DialogTitle>Tarefa</DialogTitle>
             {planLabel && <DialogDescription>{planLabel}</DialogDescription>}
           </DialogHeader>
           <label className="block space-y-1.5 text-sm">
             <span className="text-muted-foreground">Nome</span>
-            <Input name="title" defaultValue={task.title} required maxLength={200} />
+            <Input name="title" defaultValue={task.title} required maxLength={200} disabled={!can.edit} />
           </label>
           <label className="block space-y-1.5 text-sm">
             <span className="text-muted-foreground">Descrição</span>
@@ -85,14 +125,15 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
               defaultValue={task.description ?? ""}
               rows={4}
               maxLength={DESCRIPTION_MAX}
-              placeholder="O que precisa ser feito, links, observações…"
+              placeholder={can.describe ? "O que precisa ser feito, links, observações…" : "Sem descrição."}
               className="max-h-64 min-h-24"
+              disabled={!can.describe}
             />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1.5 text-sm">
               <span className="text-muted-foreground">Etapa</span>
-              <select name="status" defaultValue={task.status} className={FIELD}>
+              <select name="status" defaultValue={task.status} className={FIELD} disabled={!can.advance}>
                 {TASK_STATUSES.map((status) => (
                   <option key={status} value={status}>
                     {STATUS_LABEL[status]}
@@ -102,33 +143,71 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
             </label>
             <label className="block space-y-1.5 text-sm">
               <span className="text-muted-foreground">Responsável</span>
-              <select name="assignee" defaultValue={task.assignee?.email ?? ""} className={FIELD}>
+              <select value={assignee} onChange={(event) => setAssignee(event.target.value)} className={FIELD} disabled={!can.edit}>
                 <option value="">Sem responsável</option>
                 {options.map((person) => (
                   <option key={person.email} value={person.email}>
                     {person.name}
                   </option>
                 ))}
+                {can.edit && <option value={OTHER}>Outra pessoa do portal…</option>}
               </select>
             </label>
+            {assignee === OTHER && (
+              <div className="space-y-2 sm:col-span-2">
+                <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nome ou e-mail" aria-label="Procurar pessoa do portal" autoFocus />
+                {query.trim().length >= 2 && (
+                  <ul className="divide-y overflow-hidden rounded-lg border bg-card" aria-busy={searching}>
+                    {results.length === 0 ? (
+                      <li className="px-4 py-3 text-sm text-muted-foreground">{searching ? "Procurando…" : "Ninguém encontrado."}</li>
+                    ) : (
+                      results.map((person) => (
+                        <li key={person.email}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOutsider(person);
+                              setAssignee(person.email);
+                              setQuery("");
+                            }}
+                            className="flex w-full flex-col items-start px-4 py-2.5 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                          >
+                            <span className="text-sm font-medium text-foreground">{person.name}</span>
+                            <span className="text-xs text-muted-foreground">{person.email}</span>
+                          </button>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                )}
+              </div>
+            )}
+            {isGuest && can.edit && <p className="text-xs text-muted-foreground sm:col-span-2">Essa pessoa não participa do planner: vai ver só as tarefas que estiverem com ela.</p>}
             <label className="block space-y-1.5 text-sm">
               <span className="text-muted-foreground">Início</span>
-              <input type="date" name="startDate" defaultValue={task.startDate ?? ""} className={FIELD} />
+              <input type="date" name="startDate" defaultValue={task.startDate ?? ""} className={FIELD} disabled={!can.edit} />
             </label>
             <label className="block space-y-1.5 text-sm">
               <span className="text-muted-foreground">Entrega</span>
-              <input type="date" name="dueDate" defaultValue={task.dueDate ?? ""} className={FIELD} />
+              <input type="date" name="dueDate" defaultValue={task.dueDate ?? ""} className={FIELD} disabled={!can.edit} />
             </label>
           </div>
+          {!can.edit && (
+            <p className="text-xs text-muted-foreground">{can.describe ? "Nesta tarefa você pode mudar a etapa e a descrição." : "Você pode mudar a etapa. O resto é de quem criou a tarefa, do responsável ou dos gestores."}</p>
+          )}
           <DialogFooter className="items-center gap-2 sm:justify-between">
-            <button
-              type="button"
-              onClick={remove}
-              disabled={busy}
-              className={confirmDelete ? "text-sm font-medium text-destructive hover:underline" : "text-sm text-muted-foreground hover:underline"}
-            >
-              {confirmDelete ? "Clique de novo para excluir" : "Excluir tarefa"}
-            </button>
+            {can.remove ? (
+              <button
+                type="button"
+                onClick={remove}
+                disabled={busy}
+                className={confirmDelete ? "text-sm font-medium text-destructive hover:underline" : "text-sm text-muted-foreground hover:underline"}
+              >
+                {confirmDelete ? "Clique de novo para excluir" : "Excluir tarefa"}
+              </button>
+            ) : (
+              <span />
+            )}
             <Button type="submit" disabled={busy}>
               {busy ? "Salvando…" : "Salvar"}
             </Button>

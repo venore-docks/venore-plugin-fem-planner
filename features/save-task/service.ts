@@ -1,12 +1,15 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { Person, TaskStatus } from "../../contracts/types";
-import { findAssignable, joinOnChange, loadAccessiblePlan, type AccessiblePlan } from "../../shared/plan-access";
-import { addMember, deleteTask, findTask, insertTask, updateTask, type TaskPatch, type TaskRow } from "../../shared/plan-store";
+import { planPermissions } from "../../shared/access";
+import { FORBIDDEN, findAssignable, joinOnChange, loadAccessiblePlan, type AccessiblePlan } from "../../shared/plan-access";
+import { deleteTask, findTask, insertTask, updateTask, type TaskPatch, type TaskRow } from "../../shared/plan-store";
 import { isTaskStatus } from "../../shared/tasks";
+import { taskCan } from "../../shared/view";
 
-// Criar, mudar e apagar tarefas. Toda mudança: a pessoa precisa ver o plano (shared/access.ts); quem é da equipe do
-// chamado passa a participar; quem recebe tarefa também.
+// Criar, mudar e apagar tarefas. Toda mudança confere o papel de quem age (shared/access.ts): dono e gestor mexem em
+// qualquer tarefa; o membro, nas dele (e na etapa de qualquer uma); o convidado, na etapa e na descrição da tarefa dele.
+// Quem recebe tarefa sem participar NÃO vira participante: fica convidado de tarefa.
 
 /** Campos de uma mudança, já validados no handler. `assigneeEmail` "" = sem responsável. */
 export type TaskChanges = {
@@ -23,22 +26,22 @@ export type TaskChanges = {
 export type TaskUndo = { taskId: string; changes: TaskChanges };
 
 const TASK_NOT_FOUND = { success: false as const, error: { code: "NOT_FOUND", message: "Tarefa não encontrada." } };
-const NOT_ASSIGNABLE = { success: false as const, error: { code: "VALIDATION", message: "Essa pessoa não participa do planner. Adicione-a antes." } };
+const NOT_ASSIGNABLE = { success: false as const, error: { code: "VALIDATION", message: "Não achamos essa pessoa no portal." } };
 
-function resolveAssignee(target: AccessiblePlan, email: string | undefined): Person | null | undefined | false {
+async function resolveAssignee(target: AccessiblePlan, email: string | undefined): Promise<Person | null | undefined | false> {
   if (email === undefined) return undefined;
   if (email === "") return null;
-  return findAssignable(target, email) ?? false;
+  return (await findAssignable(target, email)) ?? false;
 }
 
 export async function addTask(viewer: Person, input: { planId: string; title: string; assigneeEmail?: string; dueDate?: string | null }): Promise<OperationResult<{ taskId: string }>> {
   const target = await loadAccessiblePlan(input.planId, viewer);
   if (!target.success) return target;
-  const assignee = resolveAssignee(target.data, input.assigneeEmail);
+  if (!planPermissions(target.data.role, target.data.plan.ticketId !== null).addTask) return FORBIDDEN("Você vê só as suas tarefas neste planner e não pode criar outras.");
+  const assignee = await resolveAssignee(target.data, input.assigneeEmail);
   if (assignee === false) return NOT_ASSIGNABLE;
   await joinOnChange(target.data, viewer);
-  const task = await insertTask({ planId: input.planId, title: input.title, assignee: assignee ?? null, dueDate: input.dueDate ?? null });
-  if (assignee) await addMember(input.planId, assignee);
+  const task = await insertTask({ planId: input.planId, title: input.title, assignee: assignee ?? null, dueDate: input.dueDate ?? null, createdByEmail: viewer.email });
   return { success: true, data: { taskId: task.id } };
 }
 
@@ -58,7 +61,16 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
   if (!task) return TASK_NOT_FOUND;
   const target = await loadAccessiblePlan(task.planId, viewer);
   if (!target.success) return TASK_NOT_FOUND;
-  const assignee = resolveAssignee(target.data, changes.assigneeEmail);
+  const can = taskCan(task, target.data.role, viewer.email);
+  // Tarefa que a pessoa não vê (convidado olhando a de outro) responde igual a "não existe".
+  if (!can.view) return TASK_NOT_FOUND;
+  if (changes.status !== undefined && !can.advance) return FORBIDDEN("Você não pode mudar a etapa desta tarefa.");
+  if (changes.description !== undefined && !can.describe) return FORBIDDEN("Você só edita as tarefas que criou ou que estão com você.");
+  const editsFields = changes.title !== undefined || changes.assigneeEmail !== undefined || changes.startDate !== undefined || changes.dueDate !== undefined;
+  if (editsFields && !can.edit) {
+    return FORBIDDEN(target.data.role === "guest" ? "Nesta tarefa você pode mudar a etapa e a descrição." : "Você só edita as tarefas que criou ou que estão com você.");
+  }
+  const assignee = await resolveAssignee(target.data, changes.assigneeEmail);
   if (assignee === false) return NOT_ASSIGNABLE;
   await joinOnChange(target.data, viewer);
   const patch: TaskPatch = {
@@ -70,7 +82,6 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
     dueDate: changes.dueDate,
   };
   await updateTask(task.id, task.planId, patch);
-  if (assignee) await addMember(task.planId, assignee);
   return { success: true, data: { taskId: task.id, changes: undoOf(task, changes) } };
 }
 
@@ -79,6 +90,9 @@ export async function removeTask(viewer: Person, taskId: string): Promise<Operat
   if (!task) return TASK_NOT_FOUND;
   const target = await loadAccessiblePlan(task.planId, viewer);
   if (!target.success) return TASK_NOT_FOUND;
+  const can = taskCan(task, target.data.role, viewer.email);
+  if (!can.view) return TASK_NOT_FOUND;
+  if (!can.remove) return FORBIDDEN("Só o dono, um gestor ou quem criou a tarefa pode excluí-la.");
   await joinOnChange(target.data, viewer);
   await deleteTask(task.id);
   return { success: true, data: { planId: task.planId } };

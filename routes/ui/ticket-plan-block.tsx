@@ -48,6 +48,7 @@ export function TicketPlanBlock({
   status,
   taskCount,
   fullHref,
+  canDelete,
   buttonLabel,
   moreLabel,
   list,
@@ -62,6 +63,8 @@ export function TicketPlanBlock({
   status: string;
   taskCount: number;
   fullHref: string;
+  /** Só o dono exclui o planner. */
+  canDelete: boolean;
   buttonLabel: string;
   /** "Ver as N tarefas", quando a lista não mostra todas. */
   moreLabel: string | null;
@@ -123,7 +126,7 @@ export function TicketPlanBlock({
             >
               Abrir a página do planner (quadro, cronograma e pessoas)
             </Link>
-            <DeletePlanButton planId={planId} taskCount={taskCount} onDeleted={() => setOpen(false)} />
+            {canDelete && <DeletePlanButton planId={planId} taskCount={taskCount} onDeleted={() => setOpen(false)} />}
           </div>
         </DialogContent>
       </Dialog>

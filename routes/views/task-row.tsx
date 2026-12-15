@@ -95,7 +95,7 @@ export function TaskRow({
           </button>
         </TaskDialog>
       )}
-      <div className="shrink-0">{compact ? <StatusBadge status={task.status} /> : <AdvanceButton taskId={task.id} status={task.status} />}</div>
+      <div className="shrink-0">{compact || !task.can.advance ? <StatusBadge status={task.status} /> : <AdvanceButton taskId={task.id} status={task.status} />}</div>
     </li>
   );
 }
