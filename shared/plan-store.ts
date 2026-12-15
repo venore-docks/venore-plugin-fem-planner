@@ -131,6 +131,7 @@ export type TaskPatch = {
   assignee?: Person | null;
   startDate?: string | null;
   dueDate?: string | null;
+  ticketId?: number | null;
 };
 
 export async function updateTask(taskId: string, planId: string, patch: TaskPatch): Promise<void> {
@@ -145,6 +146,7 @@ export async function updateTask(taskId: string, planId: string, patch: TaskPatc
         ...(patch.assignee !== undefined ? { assigneeEmail: patch.assignee?.email ?? null, assigneeName: patch.assignee?.name ?? null } : {}),
         ...(patch.startDate !== undefined ? { startDate: patch.startDate } : {}),
         ...(patch.dueDate !== undefined ? { dueDate: patch.dueDate } : {}),
+        ...(patch.ticketId !== undefined ? { ticketId: patch.ticketId } : {}),
         updatedAt: now,
       })
       .where(eq(tasks.id, taskId));
@@ -179,4 +181,10 @@ export async function listOpenTasksOf(email: string): Promise<{ task: TaskRow; p
     .from(tasks)
     .innerJoin(plans, eq(plans.id, tasks.planId))
     .where(and(eq(tasks.assigneeEmail, email), ne(tasks.status, "done")));
+}
+
+/** Planos com alguma tarefa ligada ao chamado (fora o planner do próprio chamado), para o "Planejado em". */
+export async function listPlansLinkedToTicket(ticketId: number): Promise<PlanRow[]> {
+  const rows = await db.selectDistinct({ plan: plans }).from(plans).innerJoin(tasks, eq(tasks.planId, plans.id)).where(eq(tasks.ticketId, ticketId));
+  return rows.map((row) => row.plan).filter((plan) => plan.ticketId !== ticketId);
 }

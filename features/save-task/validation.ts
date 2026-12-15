@@ -33,6 +33,10 @@ export function parseTaskChanges(raw: Record<string, unknown>): Parsed<TaskChang
     if (typeof raw.assigneeEmail !== "string") return { ok: false, message: "Responsável inválido." };
     changes.assigneeEmail = normalizeEmail(raw.assigneeEmail);
   }
+  if (raw.ticketId !== undefined) {
+    if (raw.ticketId !== null && (typeof raw.ticketId !== "number" || !Number.isInteger(raw.ticketId) || raw.ticketId <= 0)) return { ok: false, message: "Chamado inválido." };
+    changes.ticketId = raw.ticketId;
+  }
   const start = parseDate(raw.startDate, "Data de início");
   if (!start.ok) return start;
   const due = parseDate(raw.dueDate, "Data de entrega");

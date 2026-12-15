@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { AlignLeft } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
-import type { Person, PlanTicket, TaskStatus, TaskView } from "../../contracts/types";
+import type { Person, TaskStatus, TaskView } from "../../contracts/types";
 import { dueLabel, formatDay } from "../../shared/dates";
 import { STATUS_LABEL } from "../../shared/tasks";
+import { RESTRICTED_LABEL, ticketLine } from "../../shared/ticket-sync";
 import { AdvanceButton } from "../ui/advance-button";
 import { TaskDialog } from "../ui/task-dialog";
 
@@ -27,7 +28,9 @@ function firstName(name: string): string {
 }
 
 // Metadados da linha (regra: título + 2 ou 3 metadados, um sinal por item). O único sinal colorido é o atraso.
-function TaskMeta({ task, today, plan }: { task: TaskView; today: string; plan?: { title: string; ticket: PlanTicket | null } }) {
+// O chamado entra quando é um vínculo da própria tarefa ou quando a lista mistura planners ("Minhas tarefas"): dentro
+// de um planner de chamado ele já está no cabeçalho. Sem acesso ao chamado: "Chamado restrito", sem número nem título.
+function TaskMeta({ task, today, plan }: { task: TaskView; today: string; plan?: { title: string } }) {
   const parts: React.ReactNode[] = [];
   if (task.late && task.dueDate) {
     parts.push(
@@ -38,7 +41,10 @@ function TaskMeta({ task, today, plan }: { task: TaskView; today: string; plan?:
   }
   parts.push(<span key="who">{task.assignee ? firstName(task.assignee.name) : "sem responsável"}</span>);
   if (task.dueDate && !task.late) parts.push(<span key="due">{task.status === "done" ? `entrega ${formatDay(task.dueDate, today)}` : `${dueLabel(task.dueDate, today)} (${formatDay(task.dueDate, today)})`}</span>);
-  if (plan) parts.push(<span key="plan" className="truncate">{plan.ticket ? `chamado #${plan.ticket.number}` : plan.title}</span>);
+  if (task.ticket && (task.ticket.linked || plan)) {
+    parts.push(<span key="ticket" className="whitespace-nowrap">{task.ticket.info ? `chamado ${ticketLine(task.ticket.info, today)}` : RESTRICTED_LABEL}</span>);
+  }
+  if (plan) parts.push(<span key="plan" className="truncate">{plan.title}</span>);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
       {parts.map((part, index) => (
@@ -68,7 +74,7 @@ export function TaskRow({
   people: Person[];
   today: string;
   compact?: boolean;
-  plan?: { title: string; ticket: PlanTicket | null };
+  plan?: { title: string };
   planHref?: string;
   /** Subtítulo do diálogo da tarefa (o nome do planner). */
   planLabel?: string;
@@ -79,7 +85,17 @@ export function TaskRow({
       {task.description && <AlignLeft className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label="Tem descrição" />}
     </span>
   );
-  const meta = <TaskMeta task={task} today={today} plan={plan} />;
+  // Divergência com o chamado: pede ação de alguém, então é o sinal colorido da linha (junto do atraso).
+  const meta = (
+    <>
+      <TaskMeta task={task} today={today} plan={plan} />
+      {task.warnings.map((warning) => (
+        <span key={warning} className="block text-xs text-warning">
+          {warning}
+        </span>
+      ))}
+    </>
+  );
   return (
     <li className={cn("flex gap-2 px-4 py-3", compact ? "items-center" : "flex-col sm:flex-row sm:items-center sm:gap-4")}>
       {planHref ? (

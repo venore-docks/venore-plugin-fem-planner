@@ -36,7 +36,7 @@ function FilterChip({ href, active, children }: { href: string; active: boolean;
 
 function PlanRow({ plan, href, today }: { plan: PlanSummary; href: string; today: string }) {
   const meta = [
-    plan.ticket ? `Chamado #${plan.ticket.number}${plan.ticket.group ? ` · ${plan.ticket.group}` : ""}` : "Avulso",
+    plan.ticket ? `Chamado #${plan.ticket.number}${plan.ticket.group ? ` · ${plan.ticket.group}` : ""}${plan.ticketInfo ? ` · ${plan.ticketInfo.state.label}` : ""}` : "Avulso",
     plan.total === 0 ? "sem tarefas" : `${plan.done} de ${plan.total} tarefas`,
     plan.dueDate ? `entrega ${formatDay(plan.dueDate, today)}` : null,
   ].filter(Boolean);
@@ -98,7 +98,7 @@ export async function PlannerHome({ links, filter }: { links: PlannerLinks; filt
         {myTasks.length > 0 && (
           <ul className={LIST_CLASS}>
             {myTasks.map((task) => (
-              <TaskRow key={task.id} task={task} people={[]} today={today} plan={{ title: task.planTitle, ticket: task.ticket }} planHref={planHref(links, task.planId)} />
+              <TaskRow key={task.id} task={task} people={[]} today={today} plan={{ title: task.planTitle }} planHref={planHref(links, task.planId)} />
             ))}
           </ul>
         )}

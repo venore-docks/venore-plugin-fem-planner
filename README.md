@@ -36,3 +36,19 @@ regenerados e o plugin ativado em `/admin/plugins`. O core aplica a migration (s
 ## Desenvolvimento
 
 Ver `CLAUDE.md`.
+
+## Tarefa ligada a chamado
+
+Qualquer tarefa, de qualquer planner, pode ser ligada a um chamado do Colabora (campo **Chamado** do modal). O Colabora
+manda:
+
+- **Nada do chamado é guardado na tarefa** além do id. Título, estado, responsável e prazo são lidos no Colabora a cada
+  tela, em nome de quem está vendo. Quem não pode abrir o chamado vê **"Chamado restrito"**, sem número nem título; um
+  planner de chamado restrito aparece sem o nome.
+- **Só liga um chamado quem pode abri-lo.** A busca do campo mostra só esses.
+- **Divergência vira aviso, nunca correção:** chamado em pausa com tarefa em andamento, responsáveis diferentes,
+  entrega depois do prazo do chamado, prazo vencido, chamado finalizado com tarefa aberta. O Planner não muda o estado
+  nem o prazo do chamado.
+- Sem entrega na tarefa, vale o prazo do chamado como entrega padrão (ao ligar, e nas tarefas novas do planner de
+  chamado).
+- No chamado, **"Planejado em"** lista os outros planners com tarefa ligada a ele, só os que quem vê pode abrir.

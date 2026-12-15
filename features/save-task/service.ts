@@ -2,6 +2,7 @@ import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { Person, TaskStatus } from "../../contracts/types";
 import { planPermissions } from "../../shared/access";
+import { ticketInfosFor } from "../../shared/colabora-bridge";
 import { FORBIDDEN, findAssignable, joinOnChange, loadAccessiblePlan, type AccessiblePlan } from "../../shared/plan-access";
 import { deleteTask, findTask, insertTask, updateTask, type TaskPatch, type TaskRow } from "../../shared/plan-store";
 import { isTaskStatus } from "../../shared/tasks";
@@ -20,6 +21,8 @@ export type TaskChanges = {
   assigneeEmail?: string;
   startDate?: string | null;
   dueDate?: string | null;
+  /** Chamado ligado à tarefa (id); null = desligar. Só liga quem pode abrir o chamado. */
+  ticketId?: number | null;
 };
 
 /** O estado anterior dos campos mudados, para "Desfazer". */
@@ -41,7 +44,9 @@ export async function addTask(viewer: Person, input: { planId: string; title: st
   const assignee = await resolveAssignee(target.data, input.assigneeEmail);
   if (assignee === false) return NOT_ASSIGNABLE;
   await joinOnChange(target.data, viewer);
-  const task = await insertTask({ planId: input.planId, title: input.title, assignee: assignee ?? null, dueDate: input.dueDate ?? null, createdByEmail: viewer.email });
+  // Planner de chamado: sem entrega escolhida, vale o prazo do chamado.
+  const dueDate = input.dueDate ?? target.data.context?.info?.deadline ?? null;
+  const task = await insertTask({ planId: input.planId, title: input.title, assignee: assignee ?? null, dueDate, createdByEmail: viewer.email });
   return { success: true, data: { taskId: task.id } };
 }
 
@@ -53,6 +58,7 @@ function undoOf(task: TaskRow, changes: TaskChanges): TaskChanges {
   if (changes.assigneeEmail !== undefined) undo.assigneeEmail = task.assigneeEmail ?? "";
   if (changes.startDate !== undefined) undo.startDate = task.startDate;
   if (changes.dueDate !== undefined) undo.dueDate = task.dueDate;
+  if (changes.ticketId !== undefined) undo.ticketId = task.ticketId;
   return undo;
 }
 
@@ -66,12 +72,21 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
   if (!can.view) return TASK_NOT_FOUND;
   if (changes.status !== undefined && !can.advance) return FORBIDDEN("Você não pode mudar a etapa desta tarefa.");
   if (changes.description !== undefined && !can.describe) return FORBIDDEN("Você só edita as tarefas que criou ou que estão com você.");
-  const editsFields = changes.title !== undefined || changes.assigneeEmail !== undefined || changes.startDate !== undefined || changes.dueDate !== undefined;
+  const editsFields =
+    changes.title !== undefined || changes.assigneeEmail !== undefined || changes.startDate !== undefined || changes.dueDate !== undefined || changes.ticketId !== undefined;
   if (editsFields && !can.edit) {
     return FORBIDDEN(target.data.role === "guest" ? "Nesta tarefa você pode mudar a etapa e a descrição." : "Você só edita as tarefas que criou ou que estão com você.");
   }
   const assignee = await resolveAssignee(target.data, changes.assigneeEmail);
   if (assignee === false) return NOT_ASSIGNABLE;
+  // Ligar a um chamado: só quem pode abri-lo no Colabora (lido em nome de quem age). O planner nunca amplia o acesso.
+  // Sem entrega na tarefa, entra o prazo do chamado. Desligar (null) não precisa de acesso ao chamado.
+  const applied: TaskChanges = { ...changes };
+  if (typeof changes.ticketId === "number" && changes.ticketId !== task.ticketId) {
+    const info = (await ticketInfosFor([changes.ticketId])).get(changes.ticketId);
+    if (!info) return FORBIDDEN("Você só pode ligar um chamado que você pode abrir.");
+    if (applied.dueDate === undefined && task.dueDate === null && info.deadline) applied.dueDate = info.deadline;
+  }
   await joinOnChange(target.data, viewer);
   const patch: TaskPatch = {
     title: changes.title,
@@ -79,10 +94,11 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
     status: changes.status,
     assignee,
     startDate: changes.startDate,
-    dueDate: changes.dueDate,
+    dueDate: applied.dueDate,
+    ticketId: changes.ticketId,
   };
   await updateTask(task.id, task.planId, patch);
-  return { success: true, data: { taskId: task.id, changes: undoOf(task, changes) } };
+  return { success: true, data: { taskId: task.id, changes: undoOf(task, applied) } };
 }
 
 export async function removeTask(viewer: Person, taskId: string): Promise<OperationResult<{ planId: string }>> {

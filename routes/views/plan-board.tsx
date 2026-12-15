@@ -4,6 +4,7 @@ import type { PlanDetail, PlannerLinks, TaskView } from "../../contracts/types";
 import { formatDay, formatWeekday } from "../../shared/dates";
 import { planHref, withQuery } from "../../shared/links";
 import { STAGES, buildGantt, sortTasks } from "../../shared/tasks";
+import { deadlineOverdue } from "../../shared/ticket-sync";
 import { AddTaskForm } from "../ui/add-task-form";
 import { DeletePlanButton } from "../ui/delete-plan-button";
 import { PeopleDialog } from "../ui/people-dialog";
@@ -152,10 +153,35 @@ function Timeline({ plan }: { plan: PlanDetail }) {
   );
 }
 
+// O chamado do planner, para quem pode abri-lo: estado, responsável e prazo (vencido = o único sinal colorido).
+function TicketLine({ plan }: { plan: PlanDetail }) {
+  const info = plan.ticketInfo;
+  if (!info) return plan.ticketRestricted ? <p className="text-xs text-muted-foreground">Este planner é de um chamado que você não pode abrir. Você vê só as tarefas que estão com você.</p> : null;
+  const overdue = deadlineOverdue(info, plan.today);
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted-foreground">
+      <span className="font-medium text-foreground">Chamado #{info.number}</span>
+      <span aria-hidden>·</span>
+      <span>{info.state.label}</span>
+      <span aria-hidden>·</span>
+      <span>{info.owner ? `com ${info.owner.name}` : "sem responsável"}</span>
+      <span aria-hidden>·</span>
+      {info.deadline ? (
+        <span className={overdue ? "font-medium text-destructive" : undefined}>
+          prazo {formatDay(info.deadline, plan.today)}
+          {overdue ? " (vencido)" : ""}
+        </span>
+      ) : (
+        <span>sem prazo</span>
+      )}
+    </p>
+  );
+}
+
 // Quem participa. Planner avulso: os nomes e o diálogo das pessoas (papéis, convidar, tirar, passar a posse). Planner de
 // chamado: só os nomes, porque as pessoas e os papéis vêm do chamado. Convidado de tarefa: o aviso do que ele vê.
 function PeopleLine({ plan }: { plan: PlanDetail }) {
-  if (plan.role === "guest") return <p className="text-xs text-muted-foreground">Você vê só as tarefas que estão com você neste planner.</p>;
+  if (plan.role === "guest") return plan.ticketRestricted ? null : <p className="text-xs text-muted-foreground">Você vê só as tarefas que estão com você neste planner.</p>;
   const names = plan.members.map((member) => member.name).join(", ");
   if (plan.ticket) return <p className="text-xs text-muted-foreground">{names ? `Participam: ${names}. ` : ""}Num planner de chamado, quem gerencia é a equipe do chamado.</p>;
   return (
@@ -175,6 +201,7 @@ export function PlanBoard({ plan, links, view }: { plan: PlanDetail; links: Plan
   return (
     <div className="space-y-6">
       <div className="space-y-3">
+        <TicketLine plan={plan} />
         <div className="flex items-center gap-3">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Tarefas concluídas">
             <div className="h-full rounded-full bg-foreground/60" style={{ width: `${percent}%` }} />

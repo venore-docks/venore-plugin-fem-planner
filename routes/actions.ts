@@ -2,10 +2,10 @@
 
 import { createPlanHandler } from "../features/create-plan/handler";
 import { deletePlanHandler } from "../features/delete-plan/handler";
-import { addPlanMemberHandler, changeMemberRoleHandler, giveOwnershipHandler, removePlanMemberHandler, searchPeopleHandler } from "../features/people/handler";
+import { addPlanMemberHandler, changeMemberRoleHandler, giveOwnershipHandler, removePlanMemberHandler, searchPeopleHandler, searchTicketsHandler } from "../features/people/handler";
 import { addTaskHandler, changeTaskHandler, removeTaskHandler } from "../features/save-task/handler";
 import type { TaskChanges, TaskUndo } from "../features/save-task/service";
-import type { Person, StoredRole } from "../contracts/types";
+import type { Person, StoredRole, TicketHit } from "../contracts/types";
 
 // Ações das telas do Planner (todas as molduras: Colabora no portal e no app, e a tela própria /planner). Toda regra e
 // autorização ficam no handler; aqui só o formato para o navegador. A tela chama router.refresh() depois.
@@ -53,4 +53,8 @@ export async function changeMemberRoleAction(input: { planId: string; email: str
 
 export async function giveOwnershipAction(input: { planId: string; email: string }): Promise<PlannerActionResult<Person>> {
   return toResult(await giveOwnershipHandler(input));
+}
+
+export async function searchTicketsAction(input: { term: string }): Promise<PlannerActionResult<TicketHit[]>> {
+  return toResult(await searchTicketsHandler(input));
 }

@@ -2,10 +2,19 @@ import "server-only";
 import { cache } from "react";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { Person, PlanDetail, TicketContext } from "../../contracts/types";
+import { ticketInfosFor } from "../../shared/colabora-bridge";
 import { todayIso } from "../../shared/dates";
 import { loadAccessiblePlan } from "../../shared/plan-access";
-import { findPlanByTicket, listMembers, listTasks, updatePlan } from "../../shared/plan-store";
-import { ticketChanged, toPlanDetail } from "../../shared/view";
+import { findPlanByTicket, listMembers, listPlansLinkedToTicket, listTasks, updatePlan, type PlanRow, type TaskRow } from "../../shared/plan-store";
+import { ticketChanged, toPlanDetail, type TicketInfos } from "../../shared/view";
+
+// Os chamados de um plano (o dele e os ligados às tarefas) que QUEM ESTÁ VENDO pode abrir: uma leitura no Colabora,
+// em nome da pessoa. `context` (equipe do chamado) já traz o chamado do plano e poupa a espera por ele.
+async function infosFor(plan: PlanRow, rows: TaskRow[], context: TicketContext | null): Promise<TicketInfos> {
+  const infos = new Map(await ticketInfosFor([plan.ticketId, ...rows.map((row) => row.ticketId)]));
+  if (context?.info) infos.set(context.info.id, context.info);
+  return infos;
+}
 
 // Um plano, para quem tem papel nele (shared/access.ts). O convidado de tarefa recebe só as tarefas dele.
 export async function getPlan(viewer: Person, planId: string): Promise<OperationResult<PlanDetail>> {
@@ -14,7 +23,8 @@ export async function getPlan(viewer: Person, planId: string): Promise<Operation
   const { plan, members, context, role } = target.data;
   if (context && ticketChanged(plan, context.ticket)) await updatePlan(plan.id, { ticket: context.ticket });
   const rows = await listTasks(plan.id);
-  return { success: true, data: toPlanDetail({ plan, members, rows, context, role, viewer, today: todayIso() }) };
+  const infos = await infosFor(plan, rows, context);
+  return { success: true, data: toPlanDetail({ plan, members, rows, context, infos, role, viewer, today: todayIso() }) };
 }
 
 // Uma leitura do banco por chamado e por requisição, mesmo que a seção seja desenhada mais de uma vez.
@@ -33,5 +43,16 @@ export async function getTicketPlan(viewer: Person, context: TicketContext): Pro
   if (!found) return { success: true, data: null };
   if (ticketChanged(found.plan, context.ticket)) await updatePlan(found.plan.id, { ticket: context.ticket });
   const role = found.members.some((member) => member.email === viewer.email && member.role === "owner") ? "owner" : "manager";
-  return { success: true, data: toPlanDetail({ plan: found.plan, members: found.members, rows: found.rows, context, role, viewer, today: todayIso() }) };
+  const infos = await infosFor(found.plan, found.rows, context);
+  return { success: true, data: toPlanDetail({ plan: found.plan, members: found.members, rows: found.rows, context, infos, role, viewer, today: todayIso() }) };
+}
+
+export type PlannedIn = { planId: string; title: string };
+
+// "Planejado em": os planners (fora o do próprio chamado) com tarefa ligada a este chamado, só os que QUEM ESTÁ VENDO
+// pode abrir, pelo papel dela em cada um. O convidado de tarefa vê o nome do planner; quem não tem papel, nada.
+export async function getPlannedIn(viewer: Person, ticketId: number): Promise<PlannedIn[]> {
+  const plans = await listPlansLinkedToTicket(ticketId);
+  const found = await Promise.all(plans.map((plan) => getPlan(viewer, plan.id)));
+  return found.flatMap((result) => (result.success ? [{ planId: result.data.id, title: result.data.title }] : []));
 }

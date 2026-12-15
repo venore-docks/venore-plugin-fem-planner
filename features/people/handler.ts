@@ -1,6 +1,7 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { Person, StoredRole } from "../../contracts/types";
+import type { Person, StoredRole, TicketHit } from "../../contracts/types";
+import { searchTicketsFor } from "../../shared/colabora-bridge";
 import { normalizeEmail } from "../../shared/tasks";
 import { getViewer } from "../../shared/viewer";
 import { isId } from "../save-task/validation";
@@ -19,6 +20,15 @@ export async function searchPeopleHandler(input: { query?: unknown }): Promise<O
   const viewer = await getViewer();
   if (!viewer.success) return viewer;
   return searchPeople(query);
+}
+
+// Busca do campo "Chamado" da tarefa: só o que quem está logado pode abrir no Colabora (é ele quem responde).
+export async function searchTicketsHandler(input: { term?: unknown }): Promise<OperationResult<TicketHit[]>> {
+  const term = typeof input.term === "string" ? input.term.trim().slice(0, 80) : "";
+  if (term.length < 2) return { success: true, data: [] };
+  const viewer = await getViewer();
+  if (!viewer.success) return viewer;
+  return { success: true, data: await searchTicketsFor(term) };
 }
 
 export async function addPlanMemberHandler(input: { planId?: unknown; email?: unknown }): Promise<OperationResult<Person>> {

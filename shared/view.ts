@@ -1,13 +1,28 @@
-import type { Member, PlanDetail, PlanTicket, Person, TaskStatus, TaskView, TicketContext } from "../contracts/types";
+import type { Member, PlanDetail, PlanTicket, Person, TaskStatus, TaskTicket, TaskView, TicketContext, TicketInfo } from "../contracts/types";
 import { planPermissions, seesWholePlan, taskPermissions, type PlanRole, type TaskPermissions } from "./access";
 import type { PlanRow, TaskRow } from "./plan-store";
 import { finalDue, isLate, isTaskStatus, mergePeople, progress } from "./tasks";
+import { syncWarnings } from "./ticket-sync";
 
-// Linhas do banco → DTOs das telas. A única regra aqui é o recorte por papel (o convidado recebe só as tarefas dele).
+// Linhas do banco → DTOs das telas. As regras aqui são dois recortes: por papel (o convidado recebe só as tarefas dele)
+// e por acesso ao chamado (`infos` só tem os chamados que QUEM ESTÁ VENDO pode abrir; o resto vira "restrito", sem
+// número nem título). As cópias do chamado guardadas no plano (ticket_title…) NÃO são mostradas a ninguém.
 
-export function ticketOf(plan: PlanRow): PlanTicket | null {
-  if (plan.ticketId === null) return null;
-  return { id: plan.ticketId, number: plan.ticketNumber ?? String(plan.ticketId), title: plan.ticketTitle ?? "", group: plan.ticketGroup ?? "" };
+export type TicketInfos = Map<number, TicketInfo>;
+
+/** Nome mostrado no lugar do nome de um planner cujo chamado a pessoa não pode abrir. */
+export const RESTRICTED_PLAN_TITLE = "Planner de um chamado restrito";
+
+function planTicketOf(info: TicketInfo): PlanTicket {
+  return { id: info.id, number: info.number, title: info.title, group: info.group };
+}
+
+/** Cabeçalho de um plano conforme o acesso de quem vê ao chamado dele. */
+export function planHeader(plan: PlanRow, infos: TicketInfos): { title: string; ticket: PlanTicket | null; ticketInfo: TicketInfo | null; ticketRestricted: boolean } {
+  if (plan.ticketId === null) return { title: plan.title, ticket: null, ticketInfo: null, ticketRestricted: false };
+  const info = infos.get(plan.ticketId) ?? null;
+  if (!info) return { title: RESTRICTED_PLAN_TITLE, ticket: null, ticketInfo: null, ticketRestricted: true };
+  return { title: plan.title, ticket: planTicketOf(info), ticketInfo: info, ticketRestricted: false };
 }
 
 /** O que `viewerEmail`, com o papel `role` no planner, pode numa tarefa. */
@@ -15,7 +30,14 @@ export function taskCan(row: Pick<TaskRow, "assigneeEmail" | "createdByEmail">, 
   return taskPermissions(role, { isAssignee: row.assigneeEmail === viewerEmail, isCreator: row.createdByEmail === viewerEmail });
 }
 
-export function toTaskView(row: TaskRow, today: string, can: TaskPermissions): TaskView {
+/** O chamado de uma tarefa: o dela ou, sem vínculo próprio, o do planner. */
+export function taskTicketOf(row: Pick<TaskRow, "ticketId">, planTicketId: number | null, infos: TicketInfos): TaskTicket | null {
+  const id = row.ticketId ?? planTicketId;
+  if (id === null) return null;
+  return { linked: row.ticketId !== null, info: infos.get(id) ?? null };
+}
+
+export function toTaskView(row: TaskRow, today: string, can: TaskPermissions, ticket: TaskTicket | null): TaskView {
   const status: TaskStatus = isTaskStatus(row.status) ? row.status : "todo";
   return {
     id: row.id,
@@ -28,6 +50,8 @@ export function toTaskView(row: TaskRow, today: string, can: TaskPermissions): T
     dueDate: row.dueDate,
     late: isLate(status, row.dueDate, today),
     position: row.position,
+    ticket,
+    warnings: ticket?.info ? syncWarnings({ status, assigneeEmail: row.assigneeEmail, assigneeName: row.assigneeName, dueDate: row.dueDate }, ticket.info, today).map((warning) => warning.text) : [],
     can,
   };
 }
@@ -37,21 +61,21 @@ export function toPlanDetail(input: {
   members: Member[];
   rows: TaskRow[];
   context: TicketContext | null;
+  infos: TicketInfos;
   role: Exclude<PlanRole, "none">;
   viewer: Person;
   today: string;
 }): PlanDetail {
-  const { plan, context, role, viewer, today } = input;
+  const { plan, context, infos, role, viewer, today } = input;
   const whole = seesWholePlan(role);
   const taskViews = input.rows.flatMap((row) => {
     const can = taskCan(row, role, viewer.email);
-    return can.view ? [toTaskView(row, today, can)] : [];
+    return can.view ? [toTaskView(row, today, can, taskTicketOf(row, plan.ticketId, infos))] : [];
   });
   const { done, total } = progress(taskViews);
   return {
     id: plan.id,
-    title: plan.title,
-    ticket: context?.ticket ?? ticketOf(plan),
+    ...planHeader(plan, infos),
     createdBy: { email: plan.createdByEmail, name: plan.createdByName },
     role,
     can: planPermissions(role, plan.ticketId !== null),

@@ -5,6 +5,7 @@
 //   PlannerHome + parsePlannerFilter + NewPlanButton   aba Planner (/colabora/planner, /ext/colabora/app/planner)
 //   getPlannerPlan + PlanBoard + parsePlanView          um planner (/colabora/planner/:planId), com a moldura dele
 //   TicketPlannerSection                                seção "Planner" no chamado (equipe)
+//   TicketPlannedIn                                     "Planejado em: <planner>" no chamado (tarefas de outros planners)
 // Os endereços vêm sempre de quem chama (PlannerLinks), para cada moldura manter os seus.
 
 export { getPlanHandler as getPlannerPlan } from "./features/get-plan/handler";
@@ -14,6 +15,7 @@ export type { PlannerFilter } from "./routes/views/planner-home";
 export { PlanBoard, parsePlanView } from "./routes/views/plan-board";
 export type { PlanView } from "./routes/views/plan-board";
 export { TicketPlannerSection } from "./routes/views/ticket-section";
+export { TicketPlannedIn } from "./routes/views/planned-in";
 export { NewPlanButton } from "./routes/ui/new-plan-button";
 export { plannerBreadcrumbSegments } from "./breadcrumbs";
 
@@ -28,4 +30,5 @@ export type {
   TaskStatus,
   TaskView,
   TicketContext,
+  TicketInfo,
 } from "./contracts/types";

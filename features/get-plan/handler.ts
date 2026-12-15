@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { PlanDetail, TicketContext } from "../../contracts/types";
 import { getViewer } from "../../shared/viewer";
-import { getPlan, getTicketPlan } from "./service";
+import { getPlan, getPlannedIn, getTicketPlan, type PlannedIn } from "./service";
 
 const NOT_FOUND = { success: false as const, error: { code: "NOT_FOUND", message: "Planner não encontrado." } };
 
@@ -21,4 +21,12 @@ export async function getTicketPlanHandler(context: TicketContext): Promise<Oper
   const viewer = await getViewer();
   if (!viewer.success) return viewer;
   return getTicketPlan(viewer.data, context);
+}
+
+// Só para o Colabora (servidor), na tela de um chamado que quem vê já pode abrir.
+export async function getPlannedInHandler(ticketId: number): Promise<PlannedIn[]> {
+  if (!Number.isInteger(ticketId) || ticketId <= 0) return [];
+  const viewer = await getViewer();
+  if (!viewer.success) return [];
+  return getPlannedIn(viewer.data, ticketId);
 }

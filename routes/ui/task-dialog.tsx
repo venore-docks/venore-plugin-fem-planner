@@ -3,16 +3,111 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Textarea } from "@venore/plugin-sdk/ui";
-import type { Person, TaskStatus, TaskView } from "../../contracts/types";
+import type { Person, TaskStatus, TaskView, TicketHit } from "../../contracts/types";
 import type { TaskChanges } from "../../features/save-task/service";
 import { DESCRIPTION_MAX, STATUS_LABEL, TASK_STATUSES, cleanDescription } from "../../shared/tasks";
-import { changeTaskAction, removeTaskAction, searchPeopleAction } from "../actions";
+import { RESTRICTED_LABEL } from "../../shared/ticket-sync";
+import { changeTaskAction, removeTaskAction, searchPeopleAction, searchTicketsAction } from "../actions";
 import { useTaskChange } from "./use-undo-toast";
 
 const FIELD =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60";
 
 const OTHER = "__other";
+
+const LINK = "rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+
+// Campo "Chamado": o chamado ligado à tarefa e a busca para ligar outro. A busca é a do Colabora, em nome de quem está
+// logado: só aparecem os chamados que a pessoa pode abrir, e o servidor confere de novo ao salvar. `choice`:
+// undefined = como está salvo; null = desligar; um resultado = ligar a ele.
+function TicketField({ task, choice, onChoose }: { task: TaskView; choice: TicketHit | null | undefined; onChoose: (next: TicketHit | null | undefined) => void }) {
+  const [term, setTerm] = useState("");
+  const [hits, setHits] = useState<TicketHit[]>([]);
+  const [searching, startSearch] = useTransition();
+  const linked = task.ticket?.linked ? task.ticket : null;
+  const inherited = task.ticket && !task.ticket.linked ? task.ticket : null;
+
+  useEffect(() => {
+    if (term.trim().length < 2) return;
+    const timer = setTimeout(() => {
+      startSearch(async () => {
+        const result = await searchTicketsAction({ term });
+        setHits(result.ok ? result.data : []);
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [term]);
+
+  const current =
+    choice !== undefined
+      ? choice
+        ? `#${choice.number} ${choice.title} · ${choice.stateLabel}`
+        : null
+      : linked
+        ? linked.info
+          ? `#${linked.info.number} ${linked.info.title} · ${linked.info.state.label}`
+          : RESTRICTED_LABEL
+        : null;
+
+  return (
+    <div className="space-y-1.5 text-sm">
+      <span className="text-muted-foreground">Chamado</span>
+      {current ? (
+        <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2">
+          <span className="min-w-0 break-words text-foreground">{current}</span>
+          {task.can.edit && (
+            <button type="button" className={LINK} onClick={() => onChoose(null)}>
+              Desligar
+            </button>
+          )}
+        </p>
+      ) : (
+        <>
+          {inherited && <p className="text-xs text-muted-foreground">{inherited.info ? `Segue o chamado do planner (#${inherited.info.number}).` : "Segue o chamado do planner."}</p>}
+          {task.can.edit ? (
+            <>
+              <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Ligar a um chamado: número ou título" aria-label="Procurar chamado" />
+              {term.trim().length >= 2 && (
+                <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card" aria-busy={searching}>
+                  {hits.length === 0 ? (
+                    <li className="px-4 py-3 text-sm text-muted-foreground">{searching ? "Procurando…" : "Nenhum chamado que você possa abrir."}</li>
+                  ) : (
+                    hits.map((hit) => (
+                      <li key={hit.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChoose(hit);
+                            setTerm("");
+                          }}
+                          className="flex w-full flex-col items-start px-4 py-2.5 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                        >
+                          <span className="text-sm font-medium text-foreground">
+                            #{hit.number} {hit.title}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {hit.group} · {hit.stateLabel}
+                          </span>
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
+            </>
+          ) : (
+            !inherited && <p className="text-xs text-muted-foreground">Sem chamado ligado.</p>
+          )}
+        </>
+      )}
+      {choice !== undefined && task.can.edit && (
+        <button type="button" className={LINK} onClick={() => onChoose(undefined)}>
+          Voltar ao que estava
+        </button>
+      )}
+    </div>
+  );
+}
 
 // Detalhe da tarefa: o título e os metadados da linha abrem este diálogo. Selects nativos (o Select do Radix dentro de
 // Dialog consome o primeiro clique no botão seguinte). Salvar manda só o que mudou e oferece "Desfazer". Excluir pede
@@ -25,6 +120,7 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
   const [assignee, setAssignee] = useState(task.assignee?.email ?? "");
   const [outsider, setOutsider] = useState<Person | null>(null);
   const [query, setQuery] = useState("");
+  const [ticketChoice, setTicketChoice] = useState<TicketHit | null | undefined>(undefined);
   const [results, setResults] = useState<Person[]>([]);
   const [searching, startSearch] = useTransition();
   const { busy, run, startTransition, router } = useTaskChange();
@@ -61,6 +157,9 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
       if (assignee !== (task.assignee?.email ?? "")) changes.assigneeEmail = assignee;
       if (startDate !== task.startDate) changes.startDate = startDate;
       if (dueDate !== task.dueDate) changes.dueDate = dueDate;
+      const linkedId = task.ticket?.linked ? (task.ticket.info?.id ?? null) : null;
+      if (ticketChoice === null && task.ticket?.linked) changes.ticketId = null;
+      if (ticketChoice && ticketChoice.id !== linkedId) changes.ticketId = ticketChoice.id;
     }
     if (can.describe) {
       const description = cleanDescription(String(form.get("description") ?? ""));
@@ -104,10 +203,11 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
         setAssignee(task.assignee?.email ?? "");
         setOutsider(null);
         setQuery("");
+        setTicketChoice(undefined);
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         {/* key: o formulário é sempre o desta tarefa; autoComplete off: o navegador não repõe texto de outro formulário. */}
         <form key={task.id} action={save} autoComplete="off" className="space-y-4">
           <DialogHeader>
@@ -192,6 +292,14 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
               <input type="date" name="dueDate" defaultValue={task.dueDate ?? ""} className={FIELD} disabled={!can.edit} />
             </label>
           </div>
+          <TicketField task={task} choice={ticketChoice} onChoose={setTicketChoice} />
+          {task.warnings.length > 0 && (
+            <ul className="space-y-1 rounded-md border border-warning/40 p-3 text-xs text-warning" role="status">
+              {task.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
           {!can.edit && (
             <p className="text-xs text-muted-foreground">{can.describe ? "Nesta tarefa você pode mudar a etapa e a descrição." : "Você pode mudar a etapa. O resto é de quem criou a tarefa, do responsável ou dos gestores."}</p>
           )}

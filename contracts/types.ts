@@ -48,6 +48,12 @@ export type TicketContext = { ticket: PlanTicket; people: Person[]; info?: Ticke
  */
 export type PlannerLinks = { home: string; planBase: string; ticketBase: string | null };
 
+/**
+ * O chamado de uma tarefa: o ligado nela (`linked`) ou, sem vínculo próprio, o do planner de chamado. `info` null =
+ * quem está vendo não pode abrir o chamado ("Chamado restrito"): nem número, nem título.
+ */
+export type TaskTicket = { linked: boolean; info: TicketInfo | null };
+
 export type TaskView = {
   id: string;
   planId: string;
@@ -63,6 +69,9 @@ export type TaskView = {
   /** Não concluída e com entrega antes de hoje. */
   late: boolean;
   position: number;
+  ticket: TaskTicket | null;
+  /** Divergências entre a tarefa e o chamado (shared/ticket-sync.ts). Vazio sem chamado ou com chamado restrito. */
+  warnings: string[];
   /** O que quem está vendo pode fazer nesta tarefa (o servidor confere de novo em cada ação). */
   can: TaskPermissions;
 };
@@ -70,7 +79,9 @@ export type TaskView = {
 export type PlanSummary = {
   id: string;
   title: string;
+  /** O chamado do planner, só se quem vê pode abri-lo. */
   ticket: PlanTicket | null;
+  ticketInfo: TicketInfo | null;
   done: number;
   total: number;
   /** A entrega mais distante entre as tarefas (AAAA-MM-DD). */
@@ -78,7 +89,7 @@ export type PlanSummary = {
   late: number;
 };
 
-export type MyTask = TaskView & { planTitle: string; ticket: PlanTicket | null };
+export type MyTask = TaskView & { planTitle: string };
 
 export type PlannerHomeData = {
   me: Person;
@@ -89,7 +100,12 @@ export type PlannerHomeData = {
 export type PlanDetail = {
   id: string;
   title: string;
+  /** O chamado do planner, só se quem vê pode abri-lo (senão null e `ticketRestricted`). */
   ticket: PlanTicket | null;
+  /** Estado, responsável e prazo do chamado do planner. */
+  ticketInfo: TicketInfo | null;
+  /** Planner de um chamado que quem vê não pode abrir: o nome do planner também fica oculto. */
+  ticketRestricted: boolean;
   createdBy: Person;
   /** O papel de quem está vendo. O convidado de tarefa recebe só as tarefas dele, sem pessoas. */
   role: Exclude<PlanRole, "none">;
