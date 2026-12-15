@@ -8,7 +8,7 @@
 //   countOpenTicketTasks                                aviso "N tarefas abertas" ao concluir o chamado
 //   getRequesterPlan + RequesterPlanView                "Plano de atendimento" do solicitante (só leitura)
 //   onTicketStateChange                                 chamado pausado/finalizado → aviso a quem tem tarefa aberta dele
-//   TicketPlannedIn                                     "Planejado em: <planner>" no chamado (tarefas de outros planners)
+//   TicketPlannedIn                                     "Planejado em: <planner>" e "Vincular tarefa" no chamado (outros planners)
 // Os endereços vêm sempre de quem chama (PlannerLinks), para cada moldura manter os seus.
 
 export { getPlanHandler as getPlannerPlan, countOpenTicketTasksHandler as countOpenTicketTasks } from "./features/get-plan/handler";

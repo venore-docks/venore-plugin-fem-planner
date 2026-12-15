@@ -5,7 +5,18 @@ import type { Person, PlanDetail, TicketContext } from "../../contracts/types";
 import { ticketInfosFor } from "../../shared/colabora-bridge";
 import { todayIso } from "../../shared/dates";
 import { loadAccessiblePlan } from "../../shared/plan-access";
-import { findPlanByTicket, listMembers, listPlansLinkedToTicket, listTasks, updatePlan, type PlanRow, type TaskRow } from "../../shared/plan-store";
+import { linkableTasks, type LinkableGroup } from "../../shared/linkable";
+import {
+  findPlanByTicket,
+  listMembers,
+  listMembershipsOf,
+  listPlansLinkedToTicket,
+  listTasks,
+  listTasksOfPlans,
+  updatePlan,
+  type PlanRow,
+  type TaskRow,
+} from "../../shared/plan-store";
 import { ticketChanged, toPlanDetail, type TicketInfos } from "../../shared/view";
 
 // Os chamados de um plano (o dele e os ligados às tarefas) que QUEM ESTÁ VENDO pode abrir: uma leitura no Colabora,
@@ -55,4 +66,13 @@ export async function getPlannedIn(viewer: Person, ticketId: number): Promise<Pl
   const plans = await listPlansLinkedToTicket(ticketId);
   const found = await Promise.all(plans.map((plan) => getPlan(viewer, plan.id)));
   return found.flatMap((result) => (result.success ? [{ planId: result.data.id, title: result.data.title }] : []));
+}
+
+// "Vincular tarefa" no chamado: as tarefas de quem está vendo que podem ser ligadas a ele (regra em shared/linkable.ts).
+// Só os planners avulsos entram, então o papel é o guardado em plan_members (sem leitura no Colabora).
+export async function getLinkableTasks(viewer: Person): Promise<LinkableGroup[]> {
+  const memberships = (await listMembershipsOf(viewer.email)).filter((membership) => membership.plan.ticketId === null);
+  const rows = await listTasksOfPlans(memberships.map((membership) => membership.plan.id));
+  const plans = memberships.map(({ plan, role }) => ({ id: plan.id, title: plan.title, ticketId: plan.ticketId, role }));
+  return linkableTasks(viewer.email, plans, rows);
 }

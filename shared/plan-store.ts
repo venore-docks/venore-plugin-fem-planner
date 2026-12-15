@@ -171,6 +171,15 @@ export async function listPlansOf(email: string): Promise<PlanRow[]> {
     .then((rows) => rows.map((row) => row.plan));
 }
 
+/** Planos de que a pessoa participa, com o papel guardado dela (para o "Vincular tarefa" do chamado). */
+export async function listMembershipsOf(email: string): Promise<{ plan: PlanRow; role: string }[]> {
+  return db
+    .select({ plan: plans, role: planMembers.role })
+    .from(plans)
+    .innerJoin(planMembers, and(eq(planMembers.planId, plans.id), eq(planMembers.email, email)))
+    .orderBy(sql`${plans.updatedAt} desc`);
+}
+
 /** Tarefas dos planos dados (para resumir cada plano numa leitura só). */
 export async function listTasksOfPlans(planIds: string[]): Promise<TaskRow[]> {
   if (planIds.length === 0) return [];

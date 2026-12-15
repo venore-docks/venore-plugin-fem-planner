@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.2
+
+- "Vincular tarefa" no chamado: na linha "Planejado em", a equipe liga ao chamado uma tarefa que já existe num dos
+  planners avulsos dela (aberta, sem chamado e que ela pode editar). Sem migration e sem mudança no barrel.
+
 ## v0.4.1
 
 - Correção: as contributions do plugin importavam um módulo `server-only` (lembretes de entrega), o que quebrava quem

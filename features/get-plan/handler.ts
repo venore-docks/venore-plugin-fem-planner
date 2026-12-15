@@ -4,7 +4,8 @@ import type { OperationResult } from "@venore/plugin-sdk";
 import type { PlanDetail, TicketContext } from "../../contracts/types";
 import { countOpenTasksOfTicket } from "../../shared/plan-store";
 import { getViewer } from "../../shared/viewer";
-import { getPlan, getPlannedIn, getTicketPlan, type PlannedIn } from "./service";
+import type { LinkableGroup } from "../../shared/linkable";
+import { getLinkableTasks, getPlan, getPlannedIn, getTicketPlan, type PlannedIn } from "./service";
 
 const NOT_FOUND = { success: false as const, error: { code: "NOT_FOUND", message: "Planner não encontrado." } };
 
@@ -30,6 +31,14 @@ export async function getPlannedInHandler(ticketId: number): Promise<PlannedIn[]
   const viewer = await getViewer();
   if (!viewer.success) return [];
   return getPlannedIn(viewer.data, ticketId);
+}
+
+// Só para a linha "Planejado em" do chamado (servidor): as tarefas de quem vê que podem ser ligadas a ele. Ligar de
+// fato é pelo `changeTaskAction`, que confere a tarefa e o chamado de novo, em nome de quem age.
+export async function getLinkableTasksHandler(): Promise<LinkableGroup[]> {
+  const viewer = await getViewer();
+  if (!viewer.success) return [];
+  return getLinkableTasks(viewer.data);
 }
 
 // Só para o Colabora (servidor), na tela de um chamado que a EQUIPE está vendo: quantas tarefas seguem abertas para
