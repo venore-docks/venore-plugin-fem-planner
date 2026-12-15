@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.1
+
+- Correção: as contributions do plugin importavam um módulo `server-only` (lembretes de entrega), o que quebrava quem
+  lê as contributions fora do Next (testes de integração do core). O lembrete agora é carregado só quando o cron roda.
+
 ## v0.4.0
 
 Exige o core com a caixa de avisos (`notifyInbox`) e, para a integração completa, o Colabora v1.50.0. Migrations
