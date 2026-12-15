@@ -16,11 +16,31 @@ export type Member = Person & { role: StoredRole };
 export type PlanTicket = { id: number; number: string; title: string; group: string };
 
 /**
- * O que o Colabora informa sobre um chamado quando QUEM ESTÁ VENDO é da equipe dele (responsável, agente ou gestor do
- * setor). `people` são as pessoas da equipe do setor, que podem receber tarefas. Sem acesso de equipe, o Colabora
- * devolve null.
+ * Um chamado que QUEM ESTÁ VENDO pode abrir no Colabora, lido em nome dela a cada tela (nunca guardado). Um chamado
+ * que a pessoa não pode abrir simplesmente não chega: a tela mostra "Chamado restrito".
  */
-export type TicketContext = { ticket: PlanTicket; people: Person[] };
+export type TicketInfo = {
+  id: number;
+  number: string;
+  title: string;
+  group: string;
+  /** `step` é o passo do fluxo do Colabora (ex.: "em_pausa"); null fora do fluxo. */
+  state: { label: string; step: string | null; closed: boolean };
+  owner: Person | null;
+  /** Prazo de entrega do chamado, AAAA-MM-DD; null = sem prazo. */
+  deadline: string | null;
+  mode: "agent" | "customer";
+};
+
+/** Resultado da busca de chamados do campo "Chamado" (só o que a pessoa pode abrir). */
+export type TicketHit = { id: number; number: string; title: string; group: string; stateLabel: string; closed: boolean };
+
+/**
+ * O que o Colabora informa sobre um chamado quando QUEM ESTÁ VENDO é da equipe dele (responsável ou gestor do setor).
+ * `people` são as pessoas da equipe do setor, que podem receber tarefas. `info` traz estado, responsável e prazo
+ * (ausente num Colabora anterior à v1.49). Sem acesso de equipe, o Colabora devolve null.
+ */
+export type TicketContext = { ticket: PlanTicket; people: Person[]; info?: TicketInfo };
 
 /**
  * Endereços das telas do Planner. Cada moldura passa os seus: o Colabora (/colabora/planner, /ext/colabora/app/planner)
