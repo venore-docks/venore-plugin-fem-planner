@@ -5,10 +5,11 @@
 //   PlannerHome + parsePlannerFilter + NewPlanButton   aba Planner (/colabora/planner, /ext/colabora/app/planner)
 //   getPlannerPlan + PlanBoard + parsePlanView          um planner (/colabora/planner/:planId), com a moldura dele
 //   TicketPlannerSection                                seção "Planner" no chamado (equipe)
+//   countOpenTicketTasks                                aviso "N tarefas abertas" ao concluir o chamado
 //   TicketPlannedIn                                     "Planejado em: <planner>" no chamado (tarefas de outros planners)
 // Os endereços vêm sempre de quem chama (PlannerLinks), para cada moldura manter os seus.
 
-export { getPlanHandler as getPlannerPlan } from "./features/get-plan/handler";
+export { getPlanHandler as getPlannerPlan, countOpenTicketTasksHandler as countOpenTicketTasks } from "./features/get-plan/handler";
 export { getPlannerHomeHandler as getPlannerHome } from "./features/get-planner-home/handler";
 export { PlannerHome, parsePlannerFilter } from "./routes/views/planner-home";
 export type { PlannerFilter } from "./routes/views/planner-home";

@@ -188,3 +188,13 @@ export async function listPlansLinkedToTicket(ticketId: number): Promise<PlanRow
   const rows = await db.selectDistinct({ plan: plans }).from(plans).innerJoin(tasks, eq(tasks.planId, plans.id)).where(eq(tasks.ticketId, ticketId));
   return rows.map((row) => row.plan).filter((plan) => plan.ticketId !== ticketId);
 }
+
+/** Tarefas não concluídas ligadas a um chamado: as do planner dele (sem vínculo próprio) e as de outros planners. */
+export async function countOpenTasksOfTicket(ticketId: number): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`count(*)` })
+    .from(tasks)
+    .innerJoin(plans, eq(plans.id, tasks.planId))
+    .where(and(ne(tasks.status, "done"), sql`coalesce(${tasks.ticketId}, ${plans.ticketId}) = ${ticketId}`));
+  return Number(row?.total ?? 0);
+}

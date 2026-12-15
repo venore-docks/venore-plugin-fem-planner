@@ -1,7 +1,8 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { Person } from "../../contracts/types";
-import { ticketContextFor } from "../../shared/colabora-bridge";
+import { recordTicketEvent, ticketContextFor } from "../../shared/colabora-bridge";
+import { PLAN_CREATED } from "../../shared/ticket-events";
 import { addMember, findPlanByTicket, insertPlan } from "../../shared/plan-store";
 
 export type CreatePlanInput = { title: string | null; ticketId: number | null };
@@ -25,6 +26,7 @@ export async function createPlan(viewer: Person, input: CreatePlanInput): Promis
   }
   try {
     const plan = await insertPlan({ title: input.title ?? context.ticket.title, ticket: context.ticket, createdBy: viewer });
+    await recordTicketEvent(input.ticketId, PLAN_CREATED);
     return { success: true, data: { planId: plan.id, created: true } };
   } catch (error) {
     // Duas pessoas criando ao mesmo tempo: o índice único do chamado segura a segunda.

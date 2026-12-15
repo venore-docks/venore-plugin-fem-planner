@@ -52,3 +52,12 @@ manda:
 - Sem entrega na tarefa, vale o prazo do chamado como entrega padrão (ao ligar, e nas tarefas novas do planner de
   chamado).
 - No chamado, **"Planejado em"** lista os outros planners com tarefa ligada a ele, só os que quem vê pode abrir.
+
+## Histórico do chamado e aviso ao concluir
+
+Com o Colabora ativo, o Planner registra no **Histórico** do chamado (o Colabora guarda; nada vai ao Zammad): planner
+criado ou excluído, tarefa ligada, desligada ou excluída, tarefa concluída ou reaberta. Os textos saem de
+`shared/ticket-events.ts` e levam só o nome da tarefa. Registrar é acessório: se o Colabora falhar, a ação vale.
+
+Ao **Concluir** um chamado, o Colabora pergunta ao Planner (`countOpenTicketTasks`) quantas tarefas seguem abertas para
+ele e mostra o aviso no diálogo. Não bloqueia.

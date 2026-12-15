@@ -10,6 +10,7 @@ import type { TicketContext, TicketHit, TicketInfo } from "../contracts/types";
 //   getPlannerTicketContext(ticketId)  o chamado e a equipe do setor, se quem está vendo é da equipe; senão null
 //   getPlannerTickets(ids)             os chamados que quem está vendo pode abrir, com estado, responsável e prazo
 //   searchTickets({ term, filter })    busca por número ou título, só no que a pessoa pode abrir
+//   recordPlannerEvent({ ticketId, text })  grava um evento do Planner no Histórico do chamado
 //   PORTAL_TICKET_BASE                 "/colabora/chamado" (link do chamado na tela própria do Planner)
 //
 // REGRA (o Colabora manda): todo dado de chamado mostrado pelo Planner vem destas chamadas, feitas em nome de quem
@@ -18,6 +19,7 @@ type ColaboraHit = { id: number; number: string; title: string; group: string; s
 type ColaboraBarrel = {
   getPlannerTicketContext?: (ticketId: number) => Promise<TicketContext | null>;
   getPlannerTickets?: (ticketIds: number[]) => Promise<TicketInfo[] | null>;
+  recordPlannerEvent?: (input: { ticketId: number; text: string }) => Promise<boolean>;
   searchTickets?: (input: { term: string; filter?: "all" | "open" | "closed" }) => Promise<{ success: true; data: { hits: ColaboraHit[] } } | { success: false; error: { message: string } }>;
   PORTAL_TICKET_BASE?: string;
 };
@@ -71,5 +73,20 @@ export async function searchTicketsFor(term: string): Promise<TicketHit[]> {
     return result.data.hits.map((hit) => ({ id: hit.id, number: hit.number, title: hit.title, group: hit.group, stateLabel: hit.stateLabel, closed: hit.closed }));
   } catch {
     return [];
+  }
+}
+
+/**
+ * Registra no Histórico do chamado um evento do Planner (texto pronto, de shared/ticket-events.ts). Acessório: sem o
+ * Colabora, ou se ele falhar, a ação do Planner segue valendo e nada é registrado.
+ */
+export async function recordTicketEvent(ticketId: number | null, text: string): Promise<void> {
+  if (ticketId === null) return;
+  const colabora = await loadColabora();
+  if (!colabora?.recordPlannerEvent) return;
+  try {
+    await colabora.recordPlannerEvent({ ticketId, text });
+  } catch {
+    // O Colabora já registra a falha no log dele.
   }
 }

@@ -2,10 +2,11 @@ import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { Person, TaskStatus } from "../../contracts/types";
 import { planPermissions } from "../../shared/access";
-import { ticketInfosFor } from "../../shared/colabora-bridge";
+import { recordTicketEvent, ticketInfosFor } from "../../shared/colabora-bridge";
 import { FORBIDDEN, findAssignable, joinOnChange, loadAccessiblePlan, type AccessiblePlan } from "../../shared/plan-access";
 import { deleteTask, findTask, insertTask, updateTask, type TaskPatch, type TaskRow } from "../../shared/plan-store";
 import { isTaskStatus } from "../../shared/tasks";
+import { taskChangeEvents, taskRemovedEvent } from "../../shared/ticket-events";
 import { taskCan } from "../../shared/view";
 
 // Criar, mudar e apagar tarefas. Toda mudança confere o papel de quem age (shared/access.ts): dono e gestor mexem em
@@ -98,6 +99,15 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
     ticketId: changes.ticketId,
   };
   await updateTask(task.id, task.planId, patch);
+  // Histórico do chamado: tarefa ligada, desligada, concluída ou reaberta.
+  const statusBefore = isTaskStatus(task.status) ? task.status : "todo";
+  const events = taskChangeEvents({
+    title: changes.title ?? task.title,
+    planTicketId: target.data.plan.ticketId,
+    before: { ticketId: task.ticketId, status: statusBefore },
+    after: { ticketId: changes.ticketId === undefined ? task.ticketId : changes.ticketId, status: changes.status ?? statusBefore },
+  });
+  for (const event of events) await recordTicketEvent(event.ticketId, event.text);
   return { success: true, data: { taskId: task.id, changes: undoOf(task, applied) } };
 }
 
@@ -111,5 +121,7 @@ export async function removeTask(viewer: Person, taskId: string): Promise<Operat
   if (!can.remove) return FORBIDDEN("Só o dono, um gestor ou quem criou a tarefa pode excluí-la.");
   await joinOnChange(target.data, viewer);
   await deleteTask(task.id);
+  // Excluir uma tarefa ligada a um chamado desfaz o vínculo: o Histórico do chamado registra.
+  if (task.ticketId !== null) await recordTicketEvent(task.ticketId, taskRemovedEvent(task.title));
   return { success: true, data: { planId: task.planId } };
 }

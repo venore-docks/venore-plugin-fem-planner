@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { PlanDetail, TicketContext } from "../../contracts/types";
+import { countOpenTasksOfTicket } from "../../shared/plan-store";
 import { getViewer } from "../../shared/viewer";
 import { getPlan, getPlannedIn, getTicketPlan, type PlannedIn } from "./service";
 
@@ -29,4 +30,13 @@ export async function getPlannedInHandler(ticketId: number): Promise<PlannedIn[]
   const viewer = await getViewer();
   if (!viewer.success) return [];
   return getPlannedIn(viewer.data, ticketId);
+}
+
+// Só para o Colabora (servidor), na tela de um chamado que a EQUIPE está vendo: quantas tarefas seguem abertas para
+// este chamado, para o aviso (sem bloqueio) ao concluir. Só o número: nenhum nome de tarefa ou de planner.
+export async function countOpenTicketTasksHandler(ticketId: number): Promise<number> {
+  if (!Number.isInteger(ticketId) || ticketId <= 0) return 0;
+  const viewer = await getViewer();
+  if (!viewer.success) return 0;
+  return countOpenTasksOfTicket(ticketId);
 }
