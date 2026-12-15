@@ -88,3 +88,11 @@ Regras (puras, em `shared/notices.ts`): quem gerou o evento não recebe; avisos 
 um só; o link abre a tarefa (`?tarefa=<id>`); o texto leva só o nome da tarefa e o de quem agiu, nunca número, título
 ou setor de chamado, nem o nome de um planner de chamado. O estado de um chamado só vai para quem o Colabora confirma
 que pode abri-lo (`getPlannerTicketAudience`: responsável, solicitante e gestores do setor).
+
+## Vínculos manuais antigos (script)
+
+Antes do campo **Chamado**, o vínculo era escrito à mão: número no começo do nome (`#37219 …`) e/ou a linha
+`Chamado: /colabora/chamado/NNNNN` na descrição. `scripts/detect-ticket-links.ts` lê um planner (padrão: "Colabora -
+Correções e melhorias"), lista o que propõe ligar e o que precisa de conferência (conflito entre nome e descrição,
+número que não existe) e **não grava nada**. Aplicar é outro comando (`--apply <arquivo> --confirm`), só depois da
+aprovação, e gera o SQL de reversão. Uso no cabeçalho do arquivo; regras em `shared/link-detection.ts`.
