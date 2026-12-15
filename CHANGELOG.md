@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.4.0
+
+Exige o core com a caixa de avisos (`notifyInbox`) e, para a integração completa, o Colabora v1.50.0. Migrations
+`0002` e `0003` (reversão manual em `migrations/down/`).
+
+### Novidades
+- **Papéis no planner**: dono, gestor, membro e convidado de tarefa (tabela no README). Quem recebe uma tarefa sem
+  participar do planner vê só essa tarefa. Num planner de chamado, o papel vem do Colabora a cada leitura: o
+  responsável e os gestores do setor são gestores e mudam com a realocação. Passar a posse, mudar papel e tirar pessoa
+  no diálogo de pessoas.
+- **Tarefa ligada a chamado**: campo "Chamado" no modal, com busca só nos chamados que a pessoa pode abrir. Estado,
+  responsável e prazo do chamado na linha, no cabeçalho do planner de chamado e em "Minhas tarefas"; divergências viram
+  aviso (chamado em pausa, responsáveis diferentes, entrega depois do prazo, prazo vencido, chamado finalizado). O prazo
+  do chamado vira a entrega padrão. Sem acesso ao chamado: "Chamado restrito", sem número nem título.
+- **"Planejado em"** dentro do chamado: os outros planners com tarefa ligada a ele.
+- **Histórico do chamado**: planner criado ou excluído, tarefa ligada, desligada, excluída, concluída ou reaberta.
+- **Plano de atendimento** para o solicitante, com "Mostrar ao solicitante" (planner) e "Ocultar do solicitante"
+  (tarefa). Só nome, etapa e progresso.
+- **Avisos no site** (caixa de avisos do core): tarefa atribuída, tarefa alterada por outra pessoa, entrada em planner
+  ou mudança de papel, vence amanhã ou venceu, chamado em pausa ou finalizado, tarefa concluída para os gestores.
+  Agrupados por tarefa, com link direto; quem gera o evento não recebe; nenhum texto leva dado de chamado.
+- **Script de vínculos antigos** (`scripts/detect-ticket-links.ts`): lista os vínculos escritos à mão no nome ou na
+  descrição; aplicar é um passo separado, com reversão.
+
 ## v0.3.1
 
 - Pacote renomeado para `@venore/plugin-fem-planner` (repositório `venore-docks/venore-plugin-fem-planner`). A key
