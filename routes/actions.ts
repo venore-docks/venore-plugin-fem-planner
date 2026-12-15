@@ -24,7 +24,13 @@ export async function deletePlanAction(input: { planId: string }): Promise<Plann
   return toResult(await deletePlanHandler(input));
 }
 
-export async function addTaskAction(input: { planId: string; title: string; assigneeEmail?: string; dueDate?: string | null }): Promise<PlannerActionResult<{ taskId: string }>> {
+export async function addTaskAction(input: {
+  planId: string;
+  title: string;
+  assigneeEmail?: string;
+  dueDate?: string | null;
+  ticketId?: number;
+}): Promise<PlannerActionResult<{ taskId: string }>> {
   return toResult(await addTaskHandler(input));
 }
 

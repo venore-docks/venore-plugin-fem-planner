@@ -4,11 +4,11 @@
 // O Colabora usa:
 //   PlannerHome + parsePlannerFilter + NewPlanButton   aba Planner (/colabora/planner, /ext/colabora/app/planner)
 //   getPlannerPlan + PlanBoard + parsePlanView          um planner (/colabora/planner/:planId), com a moldura dele
-//   TicketPlannerSection                                seção "Planner" no chamado (equipe)
+//   TicketPlannerSection                                card "Planner" no chamado (equipe): o planner do chamado, as
+//                                                       tarefas dele em outros planners, "Nova tarefa…" e "Vincular…"
 //   countOpenTicketTasks                                aviso "N tarefas abertas" ao concluir o chamado
 //   getRequesterPlan + RequesterPlanView                "Plano de atendimento" do solicitante (só leitura)
 //   onTicketStateChange                                 chamado pausado/finalizado → aviso a quem tem tarefa aberta dele
-//   TicketPlannedIn                                     "Planejado em: <planner>" e "Vincular tarefa" no chamado (outros planners)
 // Os endereços vêm sempre de quem chama (PlannerLinks), para cada moldura manter os seus.
 
 export { getPlanHandler as getPlannerPlan, countOpenTicketTasksHandler as countOpenTicketTasks } from "./features/get-plan/handler";
@@ -18,7 +18,6 @@ export type { PlannerFilter } from "./routes/views/planner-home";
 export { PlanBoard, parsePlanView } from "./routes/views/plan-board";
 export type { PlanView } from "./routes/views/plan-board";
 export { TicketPlannerSection } from "./routes/views/ticket-section";
-export { TicketPlannedIn } from "./routes/views/planned-in";
 export { onTicketStateChangeHandler as onTicketStateChange } from "./features/notices/handler";
 export { getRequesterPlanHandler as getRequesterPlan } from "./features/requester-view/handler";
 export { RequesterPlanView } from "./routes/views/requester-plan";

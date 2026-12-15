@@ -7,15 +7,22 @@ import { isId, parseTaskChanges } from "./validation";
 
 const INVALID = (message: string) => ({ success: false as const, error: { code: "VALIDATION", message } });
 
-export async function addTaskHandler(input: { planId?: unknown; title?: unknown; assigneeEmail?: unknown; dueDate?: unknown }): Promise<OperationResult<{ taskId: string }>> {
+export async function addTaskHandler(input: {
+  planId?: unknown;
+  title?: unknown;
+  assigneeEmail?: unknown;
+  dueDate?: unknown;
+  ticketId?: unknown;
+}): Promise<OperationResult<{ taskId: string }>> {
   if (!isId(input.planId)) return INVALID("Planner inválido.");
   const title = cleanTitle(input.title);
   if (!title) return INVALID("Escreva o nome da tarefa.");
-  const parsed = parseTaskChanges({ assigneeEmail: input.assigneeEmail, dueDate: input.dueDate });
+  const parsed = parseTaskChanges({ assigneeEmail: input.assigneeEmail, dueDate: input.dueDate, ticketId: input.ticketId });
   if (!parsed.ok) return INVALID(parsed.message);
+  const ticketId = parsed.value.ticketId ?? undefined;
   const viewer = await getViewer();
   if (!viewer.success) return viewer;
-  return addTask(viewer.data, { planId: input.planId, title, assigneeEmail: parsed.value.assigneeEmail, dueDate: parsed.value.dueDate });
+  return addTask(viewer.data, { planId: input.planId, title, assigneeEmail: parsed.value.assigneeEmail, dueDate: parsed.value.dueDate, ticketId });
 }
 
 export async function changeTaskHandler(input: { taskId?: unknown; changes?: unknown }): Promise<OperationResult<TaskUndo>> {

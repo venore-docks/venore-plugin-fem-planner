@@ -9,7 +9,7 @@ import { useTaskChange } from "./use-undo-toast";
 
 const SELECT = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
-// "Vincular tarefa" no chamado: liga a este chamado uma tarefa que já existe num planner de quem está vendo (a lista
+// "Vincular tarefa existente", no card do chamado: liga a este chamado uma tarefa que já existe num planner de quem está vendo (a lista
 // vem de shared/linkable.ts). Sem confirmação: liga na hora e o aviso oferece "Desfazer". O servidor confere de novo a
 // tarefa (papel) e o chamado (acesso de quem age no Colabora); sem entrega, a tarefa recebe o prazo do chamado.
 export function LinkTaskButton({ ticketId, groups }: { ticketId: number; groups: LinkableGroup[] }) {
@@ -25,15 +25,15 @@ export function LinkTaskButton({ ticketId, groups }: { ticketId: number; groups:
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
+        <Button type="button" variant="ghost" size="sm">
           <Link2 className="size-4" aria-hidden />
-          Vincular tarefa
+          Vincular tarefa existente
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <form action={link} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Vincular tarefa</DialogTitle>
+            <DialogTitle>Vincular tarefa existente</DialogTitle>
             <DialogDescription>
               Uma tarefa dos seus planners passa a mostrar o estado e o prazo deste chamado. Sem entrega definida, ela recebe o prazo do chamado.
             </DialogDescription>

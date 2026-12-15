@@ -4,8 +4,7 @@ import type { OperationResult } from "@venore/plugin-sdk";
 import type { PlanDetail, TicketContext } from "../../contracts/types";
 import { countOpenTasksOfTicket } from "../../shared/plan-store";
 import { getViewer } from "../../shared/viewer";
-import type { LinkableGroup } from "../../shared/linkable";
-import { getLinkableTasks, getPlan, getPlannedIn, getTicketPlan, type PlannedIn } from "./service";
+import { getPlan, getTicketExtras, getTicketPlan, type TicketExtras } from "./service";
 
 const NOT_FOUND = { success: false as const, error: { code: "NOT_FOUND", message: "Planner não encontrado." } };
 
@@ -25,20 +24,15 @@ export async function getTicketPlanHandler(context: TicketContext): Promise<Oper
   return getTicketPlan(viewer.data, context);
 }
 
-// Só para o Colabora (servidor), na tela de um chamado que quem vê já pode abrir.
-export async function getPlannedInHandler(ticketId: number): Promise<PlannedIn[]> {
-  if (!Number.isInteger(ticketId) || ticketId <= 0) return [];
+// Só para o card do chamado (servidor), dentro do TicketPlannerSection, que o Colabora desenha depois de conferir a
+// equipe: as tarefas deste chamado em outros planners e os atalhos "Nova tarefa…" e "Vincular…". As ações que vêm do
+// navegador (criar e ligar) conferem o planner, a tarefa e o chamado de novo, em nome de quem age.
+export async function getTicketExtrasHandler(ticketId: number): Promise<TicketExtras> {
+  const empty: TicketExtras = { me: null, elsewhere: [], addable: [], linkable: [] };
+  if (!Number.isInteger(ticketId) || ticketId <= 0) return empty;
   const viewer = await getViewer();
-  if (!viewer.success) return [];
-  return getPlannedIn(viewer.data, ticketId);
-}
-
-// Só para a linha "Planejado em" do chamado (servidor): as tarefas de quem vê que podem ser ligadas a ele. Ligar de
-// fato é pelo `changeTaskAction`, que confere a tarefa e o chamado de novo, em nome de quem age.
-export async function getLinkableTasksHandler(): Promise<LinkableGroup[]> {
-  const viewer = await getViewer();
-  if (!viewer.success) return [];
-  return getLinkableTasks(viewer.data);
+  if (!viewer.success) return empty;
+  return getTicketExtras(viewer.data, ticketId);
 }
 
 // Só para o Colabora (servidor), na tela de um chamado que a EQUIPE está vendo: quantas tarefas seguem abertas para

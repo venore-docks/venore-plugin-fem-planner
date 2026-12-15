@@ -30,7 +30,7 @@ function firstName(name: string): string {
 // Metadados da linha (regra: título + 2 ou 3 metadados, um sinal por item). O único sinal colorido é o atraso.
 // O chamado entra quando é um vínculo da própria tarefa ou quando a lista mistura planners ("Minhas tarefas"): dentro
 // de um planner de chamado ele já está no cabeçalho. Sem acesso ao chamado: "Chamado restrito", sem número nem título.
-function TaskMeta({ task, today, plan }: { task: TaskView; today: string; plan?: { title: string } }) {
+function TaskMeta({ task, today, plan, hideTicket }: { task: TaskView; today: string; plan?: { title: string }; hideTicket?: boolean }) {
   const parts: React.ReactNode[] = [];
   if (task.late && task.dueDate) {
     parts.push(
@@ -41,7 +41,7 @@ function TaskMeta({ task, today, plan }: { task: TaskView; today: string; plan?:
   }
   parts.push(<span key="who">{task.assignee ? firstName(task.assignee.name) : "sem responsável"}</span>);
   if (task.dueDate && !task.late) parts.push(<span key="due">{task.status === "done" ? `entrega ${formatDay(task.dueDate, today)}` : `${dueLabel(task.dueDate, today)} (${formatDay(task.dueDate, today)})`}</span>);
-  if (task.ticket && (task.ticket.linked || plan)) {
+  if (task.ticket && !hideTicket && (task.ticket.linked || plan)) {
     parts.push(<span key="ticket" className="whitespace-nowrap">{task.ticket.info ? `chamado ${ticketLine(task.ticket.info, today)}` : RESTRICTED_LABEL}</span>);
   }
   if (task.requester?.state === "hidden") parts.push(<span key="hidden" className="whitespace-nowrap">oculta do solicitante</span>);
@@ -70,6 +70,7 @@ export function TaskRow({
   plan,
   planHref,
   planLabel,
+  hideTicket = false,
 }: {
   task: TaskView;
   people: Person[];
@@ -79,6 +80,8 @@ export function TaskRow({
   planHref?: string;
   /** Subtítulo do diálogo da tarefa (o nome do planner). */
   planLabel?: string;
+  /** Sem o chamado nos metadados (a lista já está dentro dele). */
+  hideTicket?: boolean;
 }) {
   const title = (
     <span className={cn("flex min-w-0 items-center gap-1.5 text-sm font-medium", task.status === "done" ? "text-muted-foreground" : "text-foreground")}>
@@ -89,7 +92,7 @@ export function TaskRow({
   // Divergência com o chamado: pede ação de alguém, então é o sinal colorido da linha (junto do atraso).
   const meta = (
     <>
-      <TaskMeta task={task} today={today} plan={plan} />
+      <TaskMeta task={task} today={today} plan={plan} hideTicket={hideTicket} />
       {task.warnings.map((warning) => (
         <span key={warning} className="block text-xs text-warning">
           {warning}

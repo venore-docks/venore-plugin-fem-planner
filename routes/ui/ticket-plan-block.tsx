@@ -52,6 +52,7 @@ export function TicketPlanBlock({
   buttonLabel,
   moreLabel,
   list,
+  footer,
   children,
 }: {
   planId: string;
@@ -70,6 +71,8 @@ export function TicketPlanBlock({
   moreLabel: string | null;
   /** A lista curta (até 4 tarefas). */
   list: ReactNode;
+  /** Rodapé fixo do card (tarefas do chamado em outros planners e os atalhos), mesmo com a lista recolhida. */
+  footer?: ReactNode;
   /** O conteúdo do diálogo. */
   children: ReactNode;
 }) {
@@ -112,6 +115,7 @@ export function TicketPlanBlock({
           )}
         </div>
       )}
+      {footer && <div className="border-t">{footer}</div>}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[90dvh] flex-col gap-4 sm:max-w-2xl">
           <DialogHeader>

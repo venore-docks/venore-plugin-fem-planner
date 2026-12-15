@@ -42,16 +42,30 @@ async function resolveAssignee(target: AccessiblePlan, email: string | undefined
   return (await findAssignable(target, email)) ?? false;
 }
 
-export async function addTask(viewer: Person, input: { planId: string; title: string; assigneeEmail?: string; dueDate?: string | null }): Promise<OperationResult<{ taskId: string }>> {
+export async function addTask(
+  viewer: Person,
+  input: { planId: string; title: string; assigneeEmail?: string; dueDate?: string | null; ticketId?: number },
+): Promise<OperationResult<{ taskId: string }>> {
   const target = await loadAccessiblePlan(input.planId, viewer);
   if (!target.success) return target;
   if (!planPermissions(target.data.role, target.data.plan.ticketId !== null).addTask) return FORBIDDEN("Você vê só as suas tarefas neste planner e não pode criar outras.");
   const assignee = await resolveAssignee(target.data, input.assigneeEmail);
   if (assignee === false) return NOT_ASSIGNABLE;
+  // Tarefa que já nasce ligada a um chamado ("Nova tarefa em um planner meu", dentro do chamado): só quem pode abrir o
+  // chamado, lido em nome de quem age, como ao ligar uma tarefa que já existe. No planner do próprio chamado não há
+  // vínculo a guardar (a tarefa já é dele).
+  const linkTo = input.ticketId !== undefined && input.ticketId !== target.data.plan.ticketId ? input.ticketId : null;
+  const linkedInfo = linkTo === null ? null : (await ticketInfosFor([linkTo])).get(linkTo);
+  if (linkTo !== null && !linkedInfo) return FORBIDDEN("Você só pode ligar um chamado que você pode abrir.");
   await joinOnChange(target.data, viewer);
-  // Planner de chamado: sem entrega escolhida, vale o prazo do chamado.
-  const dueDate = input.dueDate ?? target.data.context?.info?.deadline ?? null;
-  const task = await insertTask({ planId: input.planId, title: input.title, assignee: assignee ?? null, dueDate, createdByEmail: viewer.email });
+  // Sem entrega escolhida, vale o prazo do chamado (o do planner, ou o chamado ligado). null = sem entrega, de propósito.
+  const ticketDeadline = linkedInfo?.deadline ?? target.data.context?.info?.deadline ?? null;
+  const dueDate = linkTo !== null ? (input.dueDate === undefined ? ticketDeadline : input.dueDate) : (input.dueDate ?? ticketDeadline);
+  const task = await insertTask({ planId: input.planId, title: input.title, assignee: assignee ?? null, dueDate, createdByEmail: viewer.email, ticketId: linkTo });
+  if (linkTo !== null) {
+    const events = taskChangeEvents({ title: task.title, planTicketId: target.data.plan.ticketId, before: { ticketId: null, status: "todo" }, after: { ticketId: linkTo, status: "todo" } });
+    for (const event of events) await recordTicketEvent(event.ticketId, event.text);
+  }
   if (task.assigneeEmail) {
     await sendNotices(taskChangeNotices({ actor: viewer, base: NOTICE_BASE, planId: task.planId, taskId: task.id, before: null, after: snapshotOf(task), managers: [], planCompleted: false }), viewer.email);
   }

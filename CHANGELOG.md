@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.5.0
+
+Exige o Colabora v1.51.0 (que deixa de desenhar a linha "Planejado em" separada). Sem migration.
+
+- Card "Planner" único no chamado, com três ações: "Criar planner do chamado", "Nova tarefa em um planner meu" (a
+  tarefa nasce ligada ao chamado, com o prazo dele como entrega sugerida) e "Vincular tarefa existente".
+- As tarefas do chamado em outros planners aparecem dentro do card (antes, a linha "Planejado em"); a linha abre o
+  detalhe da tarefa.
+- Barrel: sai `TicketPlannedIn` (tudo passou para o `TicketPlannerSection`). `addTaskAction` aceita `ticketId`.
+
 ## v0.4.2
 
 - "Vincular tarefa" no chamado: na linha "Planejado em", a equipe liga ao chamado uma tarefa que já existe num dos

@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { Person, PlanDetail, TicketContext } from "../../contracts/types";
+import type { Person, PlanDetail, TaskView, TicketContext } from "../../contracts/types";
+import { isStoredRole, planPermissions } from "../../shared/access";
 import { ticketInfosFor } from "../../shared/colabora-bridge";
 import { todayIso } from "../../shared/dates";
 import { loadAccessiblePlan } from "../../shared/plan-access";
@@ -9,6 +10,7 @@ import { linkableTasks, type LinkableGroup } from "../../shared/linkable";
 import {
   findPlanByTicket,
   listMembers,
+  listMembersOfPlans,
   listMembershipsOf,
   listPlansLinkedToTicket,
   listTasks,
@@ -58,21 +60,41 @@ export async function getTicketPlan(viewer: Person, context: TicketContext): Pro
   return { success: true, data: toPlanDetail({ plan: found.plan, members: found.members, rows: found.rows, context, infos, role, viewer, today: todayIso() }) };
 }
 
-export type PlannedIn = { planId: string; title: string };
+export type ElsewhereGroup = { planId: string; title: string; people: Person[]; today: string; tasks: TaskView[] };
+export type AddablePlan = { planId: string; title: string; people: Person[] };
+export type TicketExtras = { me: Person | null; elsewhere: ElsewhereGroup[]; addable: AddablePlan[]; linkable: LinkableGroup[] };
 
-// "Planejado em": os planners (fora o do próprio chamado) com tarefa ligada a este chamado, só os que QUEM ESTÁ VENDO
-// pode abrir, pelo papel dela em cada um. O convidado de tarefa vê o nome do planner; quem não tem papel, nada.
-export async function getPlannedIn(viewer: Person, ticketId: number): Promise<PlannedIn[]> {
+// As tarefas deste chamado em OUTROS planners (fora o do próprio chamado), só nos planners que QUEM ESTÁ VENDO pode
+// abrir, pelo papel dela em cada um (o convidado de tarefa vê só as dele). Quem chama já é da equipe do chamado.
+async function tasksElsewhere(viewer: Person, ticketId: number): Promise<ElsewhereGroup[]> {
   const plans = await listPlansLinkedToTicket(ticketId);
   const found = await Promise.all(plans.map((plan) => getPlan(viewer, plan.id)));
-  return found.flatMap((result) => (result.success ? [{ planId: result.data.id, title: result.data.title }] : []));
+  return found.flatMap((result) => {
+    if (!result.success) return [];
+    const tasks = result.data.tasks.filter((task) => task.ticket?.linked && task.ticket.info?.id === ticketId);
+    return tasks.length > 0 ? [{ planId: result.data.id, title: result.data.title, people: result.data.people, today: result.data.today, tasks }] : [];
+  });
 }
 
-// "Vincular tarefa" no chamado: as tarefas de quem está vendo que podem ser ligadas a ele (regra em shared/linkable.ts).
-// Só os planners avulsos entram, então o papel é o guardado em plan_members (sem leitura no Colabora).
-export async function getLinkableTasks(viewer: Person): Promise<LinkableGroup[]> {
-  const memberships = (await listMembershipsOf(viewer.email)).filter((membership) => membership.plan.ticketId === null);
-  const rows = await listTasksOfPlans(memberships.map((membership) => membership.plan.id));
+// Os atalhos do card do chamado, a partir dos planners AVULSOS de quem vê (o papel é o guardado em plan_members, sem
+// leitura no Colabora): onde a pessoa pode criar tarefa ("Nova tarefa em um planner meu", com as pessoas de cada um
+// para o responsável) e quais tarefas pode ligar ("Vincular tarefa existente", regra em shared/linkable.ts).
+async function shortcuts(viewer: Person): Promise<Pick<TicketExtras, "addable" | "linkable">> {
+  const memberships = (await listMembershipsOf(viewer.email)).filter((membership) => membership.plan.ticketId === null && isStoredRole(membership.role));
+  const planIds = memberships.map((membership) => membership.plan.id);
+  const [rows, members] = await Promise.all([listTasksOfPlans(planIds), listMembersOfPlans(planIds)]);
   const plans = memberships.map(({ plan, role }) => ({ id: plan.id, title: plan.title, ticketId: plan.ticketId, role }));
-  return linkableTasks(viewer.email, plans, rows);
+  const addable = memberships
+    .filter(({ role }) => isStoredRole(role) && planPermissions(role, false).addTask)
+    .map(({ plan }) => ({
+      planId: plan.id,
+      title: plan.title,
+      people: members.filter((member) => member.planId === plan.id && member.email !== viewer.email).map(({ email, name }) => ({ email, name })),
+    }));
+  return { addable, linkable: linkableTasks(viewer.email, plans, rows) };
+}
+
+export async function getTicketExtras(viewer: Person, ticketId: number): Promise<TicketExtras> {
+  const [elsewhere, more] = await Promise.all([tasksElsewhere(viewer, ticketId), shortcuts(viewer)]);
+  return { me: viewer, elsewhere, ...more };
 }

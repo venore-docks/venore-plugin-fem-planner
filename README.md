@@ -51,10 +51,12 @@ manda:
   nem o prazo do chamado.
 - Sem entrega na tarefa, vale o prazo do chamado como entrega padrão (ao ligar, e nas tarefas novas do planner de
   chamado).
-- No chamado, **"Planejado em"** lista os outros planners com tarefa ligada a ele, só os que quem vê pode abrir.
-- No chamado, **"Vincular tarefa"** liga a ele uma tarefa que já existe num planner avulso de quem vê (aberta, sem
-  chamado e que a pessoa pode editar; regra em `shared/linkable.ts`). Sem confirmação, com "Desfazer"; o servidor
-  confere a tarefa e o chamado de novo, e sem entrega a tarefa recebe o prazo do chamado.
+- No chamado, um **card "Planner"** só (`TicketPlannerSection`), com três ações: **Criar planner do chamado** (a
+  principal), **Nova tarefa em um planner meu** (cria a tarefa num planner avulso de quem vê, já ligada ao chamado) e
+  **Vincular tarefa existente** (aberta, sem chamado e que a pessoa pode editar; regra em `shared/linkable.ts`). Sem
+  confirmação, com "Desfazer"; o servidor confere o planner, a tarefa e o chamado de novo, e sem entrega a tarefa
+  recebe o prazo do chamado. O card também lista as tarefas do chamado em outros planners (só as que quem vê pode
+  abrir); com planner próprio, elas e as duas ações secundárias ficam no rodapé do bloco.
 
 ## Histórico do chamado e aviso ao concluir
 

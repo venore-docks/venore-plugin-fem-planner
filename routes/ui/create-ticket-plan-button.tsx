@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@venore/plugin-sdk/ui";
 import { createPlanAction } from "../actions";
 
-// "Criar planner" dentro do chamado: o nome é o do chamado (dá para mudar depois). A seção aparece no lugar do botão.
+// "Criar planner do chamado" (a ação principal do card do chamado): o nome é o do chamado (dá para mudar depois). O
+// bloco do planner aparece no lugar do card.
 export function CreateTicketPlanButton({ ticketId }: { ticketId: number }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
@@ -29,7 +30,7 @@ export function CreateTicketPlanButton({ ticketId }: { ticketId: number }) {
       }
     >
       <Plus className="size-4" aria-hidden />
-      {busy ? "Criando…" : "Criar planner"}
+      {busy ? "Criando…" : "Criar planner do chamado"}
     </Button>
   );
 }

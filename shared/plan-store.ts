@@ -102,7 +102,14 @@ export async function findTask(taskId: string): Promise<TaskRow | null> {
   return row ?? null;
 }
 
-export async function insertTask(input: { planId: string; title: string; assignee: Person | null; dueDate: string | null; createdByEmail: string }): Promise<TaskRow> {
+export async function insertTask(input: {
+  planId: string;
+  title: string;
+  assignee: Person | null;
+  dueDate: string | null;
+  createdByEmail: string;
+  ticketId?: number | null;
+}): Promise<TaskRow> {
   return db.transaction(async (tx) => {
     const [{ next }] = await tx
       .select({ next: sql<number>`coalesce(max(${tasks.position}), -1) + 1` })
@@ -116,6 +123,7 @@ export async function insertTask(input: { planId: string; title: string; assigne
         assigneeEmail: input.assignee?.email ?? null,
         assigneeName: input.assignee?.name ?? null,
         dueDate: input.dueDate,
+        ticketId: input.ticketId ?? null,
         createdByEmail: input.createdByEmail,
         position: Number(next),
       })
@@ -178,6 +186,16 @@ export async function listMembershipsOf(email: string): Promise<{ plan: PlanRow;
     .from(plans)
     .innerJoin(planMembers, and(eq(planMembers.planId, plans.id), eq(planMembers.email, email)))
     .orderBy(sql`${plans.updatedAt} desc`);
+}
+
+/** Quem participa dos planos dados, numa leitura só. */
+export async function listMembersOfPlans(planIds: string[]): Promise<{ planId: string; email: string; name: string }[]> {
+  if (planIds.length === 0) return [];
+  return db
+    .select({ planId: planMembers.planId, email: planMembers.email, name: planMembers.name })
+    .from(planMembers)
+    .where(inArray(planMembers.planId, planIds))
+    .orderBy(asc(planMembers.name));
 }
 
 /** Tarefas dos planos dados (para resumir cada plano numa leitura só). */
