@@ -39,11 +39,12 @@ export async function insertPlan(input: { title: string; ticket: PlanTicket | nu
   });
 }
 
-export async function updatePlan(planId: string, patch: { title?: string; ticket?: PlanTicket }): Promise<void> {
+export async function updatePlan(planId: string, patch: { title?: string; ticket?: PlanTicket; showToRequester?: boolean }): Promise<void> {
   await db
     .update(plans)
     .set({
       ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.showToRequester !== undefined ? { showToRequester: patch.showToRequester } : {}),
       ...(patch.ticket ? { ticketNumber: patch.ticket.number, ticketTitle: patch.ticket.title, ticketGroup: patch.ticket.group } : {}),
       updatedAt: new Date(),
     })
@@ -132,6 +133,7 @@ export type TaskPatch = {
   startDate?: string | null;
   dueDate?: string | null;
   ticketId?: number | null;
+  hiddenFromRequester?: boolean;
 };
 
 export async function updateTask(taskId: string, planId: string, patch: TaskPatch): Promise<void> {
@@ -147,6 +149,7 @@ export async function updateTask(taskId: string, planId: string, patch: TaskPatc
         ...(patch.startDate !== undefined ? { startDate: patch.startDate } : {}),
         ...(patch.dueDate !== undefined ? { dueDate: patch.dueDate } : {}),
         ...(patch.ticketId !== undefined ? { ticketId: patch.ticketId } : {}),
+        ...(patch.hiddenFromRequester !== undefined ? { hiddenFromRequester: patch.hiddenFromRequester } : {}),
         updatedAt: now,
       })
       .where(eq(tasks.id, taskId));

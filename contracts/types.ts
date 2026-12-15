@@ -70,6 +70,11 @@ export type TaskView = {
   late: boolean;
   position: number;
   ticket: TaskTicket | null;
+  /**
+   * Num planner de chamado, como a tarefa fica para o solicitante (shared/requester-plan.ts) e se quem vê pode mudar.
+   * null = planner avulso, ou quem vê não é gestor.
+   */
+  requester: { state: "shown" | "hidden" | "other-ticket"; canChange: boolean } | null;
   /** Divergências entre a tarefa e o chamado (shared/ticket-sync.ts). Vazio sem chamado ou com chamado restrito. */
   warnings: string[];
   /** O que quem está vendo pode fazer nesta tarefa (o servidor confere de novo em cada ação). */
@@ -106,6 +111,8 @@ export type PlanDetail = {
   ticketInfo: TicketInfo | null;
   /** Planner de um chamado que quem vê não pode abrir: o nome do planner também fica oculto. */
   ticketRestricted: boolean;
+  /** "Mostrar ao solicitante": o plano de atendimento aparece na tela do solicitante do chamado. */
+  showToRequester: boolean;
   createdBy: Person;
   /** O papel de quem está vendo. O convidado de tarefa recebe só as tarefas dele, sem pessoas. */
   role: Exclude<PlanRole, "none">;

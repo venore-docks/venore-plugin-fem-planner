@@ -169,6 +169,10 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
       const status = String(form.get("status")) as TaskStatus;
       if (status !== task.status) changes.status = status;
     }
+    if (task.requester?.canChange && task.requester.state !== "other-ticket") {
+      const hidden = form.get("hiddenFromRequester") === "on";
+      if (hidden !== (task.requester.state === "hidden")) changes.hiddenFromRequester = hidden;
+    }
     if (Object.keys(changes).length === 0) {
       setOpen(false);
       return;
@@ -293,6 +297,18 @@ export function TaskDialog({ task, people, planLabel, children }: { task: TaskVi
             </label>
           </div>
           <TicketField task={task} choice={ticketChoice} onChoose={setTicketChoice} />
+          {task.requester?.canChange &&
+            (task.requester.state === "other-ticket" ? (
+              <p className="text-xs text-muted-foreground">Ligada a outro chamado: o solicitante deste chamado nunca vê esta tarefa.</p>
+            ) : (
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
+                <input type="checkbox" name="hiddenFromRequester" defaultChecked={task.requester.state === "hidden"} className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  Ocultar do solicitante
+                  <span className="block text-xs text-muted-foreground">Vale quando o planner está com “Mostrar ao solicitante” ligado.</span>
+                </span>
+              </label>
+            ))}
           {task.warnings.length > 0 && (
             <ul className="space-y-1 rounded-md border border-warning/40 p-3 text-xs text-warning" role="status">
               {task.warnings.map((warning) => (

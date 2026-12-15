@@ -5,6 +5,7 @@ import { planHref } from "../../shared/links";
 import { sortTasks } from "../../shared/tasks";
 import { AddTaskForm } from "../ui/add-task-form";
 import { CreateTicketPlanButton } from "../ui/create-ticket-plan-button";
+import { RequesterToggle } from "../ui/requester-toggle";
 import { TicketPlanBlock } from "../ui/ticket-plan-block";
 import { ByStage } from "./plan-board";
 import { TaskRow } from "./task-row";
@@ -62,6 +63,7 @@ export async function TicketPlannerSection({ context, links }: { context: Ticket
       }
     >
       <AddTaskForm planId={plan.id} />
+      {plan.can.requesterView && <RequesterToggle planId={plan.id} shown={plan.showToRequester} />}
       <ByStage plan={plan} />
     </TicketPlanBlock>
   );

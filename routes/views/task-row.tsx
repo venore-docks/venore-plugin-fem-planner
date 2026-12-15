@@ -44,6 +44,7 @@ function TaskMeta({ task, today, plan }: { task: TaskView; today: string; plan?:
   if (task.ticket && (task.ticket.linked || plan)) {
     parts.push(<span key="ticket" className="whitespace-nowrap">{task.ticket.info ? `chamado ${ticketLine(task.ticket.info, today)}` : RESTRICTED_LABEL}</span>);
   }
+  if (task.requester?.state === "hidden") parts.push(<span key="hidden" className="whitespace-nowrap">oculta do solicitante</span>);
   if (plan) parts.push(<span key="plan" className="truncate">{plan.title}</span>);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">

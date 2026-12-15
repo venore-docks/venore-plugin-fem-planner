@@ -61,3 +61,11 @@ criado ou excluído, tarefa ligada, desligada ou excluída, tarefa concluída ou
 
 Ao **Concluir** um chamado, o Colabora pergunta ao Planner (`countOpenTicketTasks`) quantas tarefas seguem abertas para
 ele e mostra o aviso no diálogo. Não bloqueia.
+
+## Plano de atendimento (o que o solicitante vê)
+
+Num planner de chamado, dono e gestores têm a chave **Mostrar ao solicitante** (padrão: desligada). Ligada, o
+solicitante vê na tela do chamado o **Plano de atendimento**, só leitura: nome da tarefa, etapa e progresso. Não vão
+responsável, datas nem descrição. Cada tarefa tem **Ocultar do solicitante**; tarefa ligada a outro chamado nunca
+aparece. As regras são puras (`shared/requester-plan.ts`). Ligar e desligar a chave fica no Histórico do chamado. O
+solicitante não recebe aviso quando uma tarefa muda de etapa.

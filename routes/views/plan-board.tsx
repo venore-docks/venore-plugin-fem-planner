@@ -8,6 +8,7 @@ import { deadlineOverdue } from "../../shared/ticket-sync";
 import { AddTaskForm } from "../ui/add-task-form";
 import { DeletePlanButton } from "../ui/delete-plan-button";
 import { PeopleDialog } from "../ui/people-dialog";
+import { RequesterToggle } from "../ui/requester-toggle";
 import { LIST_CLASS, STAGE_DOT, TaskRow } from "./task-row";
 
 export type PlanView = "etapa" | "quadro" | "cronograma";
@@ -213,6 +214,7 @@ export function PlanBoard({ plan, links, view }: { plan: PlanDetail; links: Plan
         </div>
         {plan.can.addTask && <AddTaskForm planId={plan.id} />}
         <PeopleLine plan={plan} />
+        {plan.can.requesterView && <RequesterToggle planId={plan.id} shown={plan.showToRequester} />}
       </div>
       <ViewTabs base={base} view={view} />
       {view === "quadro" ? <Board plan={plan} /> : view === "cronograma" ? <Timeline plan={plan} /> : <ByStage plan={plan} />}

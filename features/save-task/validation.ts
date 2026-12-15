@@ -37,6 +37,10 @@ export function parseTaskChanges(raw: Record<string, unknown>): Parsed<TaskChang
     if (raw.ticketId !== null && (typeof raw.ticketId !== "number" || !Number.isInteger(raw.ticketId) || raw.ticketId <= 0)) return { ok: false, message: "Chamado inválido." };
     changes.ticketId = raw.ticketId;
   }
+  if (raw.hiddenFromRequester !== undefined) {
+    if (typeof raw.hiddenFromRequester !== "boolean") return { ok: false, message: "Pedido inválido." };
+    changes.hiddenFromRequester = raw.hiddenFromRequester;
+  }
   const start = parseDate(raw.startDate, "Data de início");
   if (!start.ok) return start;
   const due = parseDate(raw.dueDate, "Data de entrega");

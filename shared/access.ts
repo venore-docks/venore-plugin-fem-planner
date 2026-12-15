@@ -41,6 +41,8 @@ export type PlanPermissions = {
   /** Mudar papéis e passar a posse. */
   manageRoles: boolean;
   deletePlan: boolean;
+  /** Escolher o que o solicitante do chamado vê (só planner de chamado; dono e gestores). */
+  requesterView: boolean;
 };
 
 export function planPermissions(role: PlanRole, hasTicket: boolean): PlanPermissions {
@@ -49,6 +51,7 @@ export function planPermissions(role: PlanRole, hasTicket: boolean): PlanPermiss
     managePeople: !hasTicket && (role === "owner" || role === "manager"),
     manageRoles: !hasTicket && role === "owner",
     deletePlan: role === "owner",
+    requesterView: hasTicket && (role === "owner" || role === "manager"),
   };
 }
 

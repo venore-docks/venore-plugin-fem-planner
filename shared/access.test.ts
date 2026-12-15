@@ -31,14 +31,17 @@ describe("planRole", () => {
 
 describe("planPermissions", () => {
   it("só o dono exclui; gestor convida mas não muda papéis", () => {
-    expect(planPermissions("owner", false)).toEqual({ addTask: true, managePeople: true, manageRoles: true, deletePlan: true });
-    expect(planPermissions("manager", false)).toEqual({ addTask: true, managePeople: true, manageRoles: false, deletePlan: false });
-    expect(planPermissions("member", false)).toEqual({ addTask: true, managePeople: false, manageRoles: false, deletePlan: false });
-    expect(planPermissions("guest", false)).toEqual({ addTask: false, managePeople: false, manageRoles: false, deletePlan: false });
+    expect(planPermissions("owner", false)).toEqual({ addTask: true, managePeople: true, manageRoles: true, deletePlan: true, requesterView: false });
+    expect(planPermissions("manager", false)).toEqual({ addTask: true, managePeople: true, manageRoles: false, deletePlan: false, requesterView: false });
+    expect(planPermissions("member", false)).toEqual({ addTask: true, managePeople: false, manageRoles: false, deletePlan: false, requesterView: false });
+    expect(planPermissions("guest", false)).toEqual({ addTask: false, managePeople: false, manageRoles: false, deletePlan: false, requesterView: false });
   });
 
   it("planner de chamado: as pessoas vêm do chamado", () => {
-    expect(planPermissions("owner", true)).toMatchObject({ managePeople: false, manageRoles: false, deletePlan: true });
+    expect(planPermissions("owner", true)).toMatchObject({ managePeople: false, manageRoles: false, deletePlan: true, requesterView: true });
+    expect(planPermissions("manager", true).requesterView).toBe(true);
+    expect(planPermissions("member", true).requesterView).toBe(false);
+    expect(planPermissions("guest", true).requesterView).toBe(false);
     expect(planPermissions("manager", true)).toMatchObject({ managePeople: false, deletePlan: false });
   });
 

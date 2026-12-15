@@ -24,6 +24,8 @@ export type TaskChanges = {
   dueDate?: string | null;
   /** Chamado ligado à tarefa (id); null = desligar. Só liga quem pode abrir o chamado. */
   ticketId?: number | null;
+  /** "Ocultar do solicitante" (só planner de chamado; dono e gestores). */
+  hiddenFromRequester?: boolean;
 };
 
 /** O estado anterior dos campos mudados, para "Desfazer". */
@@ -60,6 +62,7 @@ function undoOf(task: TaskRow, changes: TaskChanges): TaskChanges {
   if (changes.startDate !== undefined) undo.startDate = task.startDate;
   if (changes.dueDate !== undefined) undo.dueDate = task.dueDate;
   if (changes.ticketId !== undefined) undo.ticketId = task.ticketId;
+  if (changes.hiddenFromRequester !== undefined) undo.hiddenFromRequester = task.hiddenFromRequester;
   return undo;
 }
 
@@ -77,6 +80,9 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
     changes.title !== undefined || changes.assigneeEmail !== undefined || changes.startDate !== undefined || changes.dueDate !== undefined || changes.ticketId !== undefined;
   if (editsFields && !can.edit) {
     return FORBIDDEN(target.data.role === "guest" ? "Nesta tarefa você pode mudar a etapa e a descrição." : "Você só edita as tarefas que criou ou que estão com você.");
+  }
+  if (changes.hiddenFromRequester !== undefined && !planPermissions(target.data.role, target.data.plan.ticketId !== null).requesterView) {
+    return FORBIDDEN("Só os gestores do planner de um chamado escolhem o que o solicitante vê.");
   }
   const assignee = await resolveAssignee(target.data, changes.assigneeEmail);
   if (assignee === false) return NOT_ASSIGNABLE;
@@ -97,6 +103,7 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
     startDate: changes.startDate,
     dueDate: applied.dueDate,
     ticketId: changes.ticketId,
+    hiddenFromRequester: changes.hiddenFromRequester,
   };
   await updateTask(task.id, task.planId, patch);
   // Histórico do chamado: tarefa ligada, desligada, concluída ou reaberta.

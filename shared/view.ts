@@ -2,6 +2,7 @@ import type { Member, PlanDetail, PlanTicket, Person, TaskStatus, TaskTicket, Ta
 import { planPermissions, seesWholePlan, taskPermissions, type PlanRole, type TaskPermissions } from "./access";
 import type { PlanRow, TaskRow } from "./plan-store";
 import { finalDue, isLate, isTaskStatus, mergePeople, progress } from "./tasks";
+import { requesterTaskState } from "./requester-plan";
 import { syncWarnings } from "./ticket-sync";
 
 // Linhas do banco → DTOs das telas. As regras aqui são dois recortes: por papel (o convidado recebe só as tarefas dele)
@@ -37,7 +38,7 @@ export function taskTicketOf(row: Pick<TaskRow, "ticketId">, planTicketId: numbe
   return { linked: row.ticketId !== null, info: infos.get(id) ?? null };
 }
 
-export function toTaskView(row: TaskRow, today: string, can: TaskPermissions, ticket: TaskTicket | null): TaskView {
+export function toTaskView(row: TaskRow, today: string, can: TaskPermissions, ticket: TaskTicket | null, requester: TaskView["requester"] = null): TaskView {
   const status: TaskStatus = isTaskStatus(row.status) ? row.status : "todo";
   return {
     id: row.id,
@@ -51,6 +52,7 @@ export function toTaskView(row: TaskRow, today: string, can: TaskPermissions, ti
     late: isLate(status, row.dueDate, today),
     position: row.position,
     ticket,
+    requester,
     warnings: ticket?.info ? syncWarnings({ status, assigneeEmail: row.assigneeEmail, assigneeName: row.assigneeName, dueDate: row.dueDate }, ticket.info, today).map((warning) => warning.text) : [],
     can,
   };
@@ -68,9 +70,12 @@ export function toPlanDetail(input: {
 }): PlanDetail {
   const { plan, context, infos, role, viewer, today } = input;
   const whole = seesWholePlan(role);
+  const planCan = planPermissions(role, plan.ticketId !== null);
+  const planTicketId = plan.ticketId;
   const taskViews = input.rows.flatMap((row) => {
     const can = taskCan(row, role, viewer.email);
-    return can.view ? [toTaskView(row, today, can, taskTicketOf(row, plan.ticketId, infos))] : [];
+    const requester = planCan.requesterView && planTicketId !== null ? { state: requesterTaskState(row, planTicketId), canChange: true } : null;
+    return can.view ? [toTaskView(row, today, can, taskTicketOf(row, plan.ticketId, infos), requester)] : [];
   });
   const { done, total } = progress(taskViews);
   return {
@@ -78,7 +83,8 @@ export function toPlanDetail(input: {
     ...planHeader(plan, infos),
     createdBy: { email: plan.createdByEmail, name: plan.createdByName },
     role,
-    can: planPermissions(role, plan.ticketId !== null),
+    showToRequester: plan.showToRequester,
+    can: planCan,
     me: viewer,
     members: whole ? input.members : [],
     people: whole ? mergePeople(input.members, context?.people ?? []) : [],

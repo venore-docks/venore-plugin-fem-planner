@@ -1,5 +1,6 @@
 "use server";
 
+import { setRequesterVisibilityHandler } from "../features/requester-view/handler";
 import { createPlanHandler } from "../features/create-plan/handler";
 import { deletePlanHandler } from "../features/delete-plan/handler";
 import { addPlanMemberHandler, changeMemberRoleHandler, giveOwnershipHandler, removePlanMemberHandler, searchPeopleHandler, searchTicketsHandler } from "../features/people/handler";
@@ -57,4 +58,8 @@ export async function giveOwnershipAction(input: { planId: string; email: string
 
 export async function searchTicketsAction(input: { term: string }): Promise<PlannerActionResult<TicketHit[]>> {
   return toResult(await searchTicketsHandler(input));
+}
+
+export async function setRequesterVisibilityAction(input: { planId: string; shown: boolean }): Promise<PlannerActionResult<{ previous: boolean }>> {
+  return toResult(await setRequesterVisibilityHandler(input));
 }
