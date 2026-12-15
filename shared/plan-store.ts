@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
 import { planMembers, plans, tasks } from "../database/schema";
 import type { Member, Person, PlanTicket, TaskStatus } from "../contracts/types";
@@ -199,5 +199,34 @@ export async function countOpenTasksOfTicket(ticketId: number): Promise<number> 
     .from(tasks)
     .innerJoin(plans, eq(plans.id, tasks.planId))
     .where(and(ne(tasks.status, "done"), sql`coalesce(${tasks.ticketId}, ${plans.ticketId}) = ${ticketId}`));
+  return Number(row?.total ?? 0);
+}
+
+/** Tarefas abertas, com responsável, com entrega entre os dois dias (lembretes de entrega). */
+export async function listDueTasks(fromDay: string, toDay: string): Promise<TaskRow[]> {
+  return db
+    .select()
+    .from(tasks)
+    .where(and(ne(tasks.status, "done"), isNotNull(tasks.assigneeEmail), gte(tasks.dueDate, fromDay), lte(tasks.dueDate, toDay)))
+    .limit(500);
+}
+
+export async function setDueNotice(taskId: string, mark: string): Promise<void> {
+  await db.update(tasks).set({ dueNotice: mark }).where(eq(tasks.id, taskId));
+}
+
+/** Tarefas abertas, com responsável, cujo chamado é este: o da tarefa ou, sem vínculo próprio, o do planner. */
+export async function listOpenTasksOfTicket(ticketId: number): Promise<TaskRow[]> {
+  const rows = await db
+    .select({ task: tasks })
+    .from(tasks)
+    .innerJoin(plans, eq(plans.id, tasks.planId))
+    .where(and(ne(tasks.status, "done"), isNotNull(tasks.assigneeEmail), sql`coalesce(${tasks.ticketId}, ${plans.ticketId}) = ${ticketId}`))
+    .limit(200);
+  return rows.map((row) => row.task);
+}
+
+export async function countOpenTasksOfPlan(planId: string): Promise<number> {
+  const [row] = await db.select({ total: sql<number>`count(*)` }).from(tasks).where(and(eq(tasks.planId, planId), ne(tasks.status, "done")));
   return Number(row?.total ?? 0);
 }

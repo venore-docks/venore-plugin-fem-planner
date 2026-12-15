@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Textarea } from "@venore/plugin-sdk/ui";
 import type { Person, TaskStatus, TaskView, TicketHit } from "../../contracts/types";
@@ -115,7 +116,9 @@ function TicketField({ task, choice, onChoose }: { task: TaskView; choice: Ticke
 // editar vê o campo travado. O responsável pode ser alguém de fora do planner ("Outra pessoa do portal…"): essa pessoa
 // vira convidada de tarefa e vê só as tarefas dela.
 export function TaskDialog({ task, people, planLabel, children }: { task: TaskView; people: Person[]; planLabel?: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  // Link direto de um aviso ("?tarefa=<id>"): a tarefa já abre.
+  const linked = useSearchParams().get("tarefa") === task.id;
+  const [open, setOpen] = useState(linked);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [assignee, setAssignee] = useState(task.assignee?.email ?? "");
   const [outsider, setOutsider] = useState<Person | null>(null);

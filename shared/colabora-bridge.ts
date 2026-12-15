@@ -20,6 +20,7 @@ type ColaboraBarrel = {
   getPlannerTicketContext?: (ticketId: number) => Promise<TicketContext | null>;
   getPlannerTickets?: (ticketIds: number[]) => Promise<TicketInfo[] | null>;
   recordPlannerEvent?: (input: { ticketId: number; text: string }) => Promise<boolean>;
+  getPlannerTicketAudience?: (ticketId: number) => Promise<TicketAudience | null>;
   searchTickets?: (input: { term: string; filter?: "all" | "open" | "closed" }) => Promise<{ success: true; data: { hits: ColaboraHit[] } } | { success: false; error: { message: string } }>;
   PORTAL_TICKET_BASE?: string;
 };
@@ -88,5 +89,22 @@ export async function recordTicketEvent(ticketId: number | null, text: string): 
     await colabora.recordPlannerEvent({ ticketId, text });
   } catch {
     // O Colabora já registra a falha no log dele.
+  }
+}
+
+/** Quem pode abrir um chamado pela regra do Colabora (e-mails): responsável, solicitante e gestores do setor. */
+export type TicketAudience = { owner: string | null; requester: string | null; managers: string[] };
+
+/**
+ * Para decidir quem RECEBE aviso sobre um chamado (nunca para mostrar o chamado a alguém). Sem o Colabora, ou se ele
+ * não responder: null, e ninguém é avisado.
+ */
+export async function ticketAudienceFor(ticketId: number): Promise<TicketAudience | null> {
+  const colabora = await loadColabora();
+  if (!colabora?.getPlannerTicketAudience) return null;
+  try {
+    return await colabora.getPlannerTicketAudience(ticketId);
+  } catch {
+    return null;
   }
 }

@@ -4,7 +4,9 @@ import type { Person, TaskStatus } from "../../contracts/types";
 import { planPermissions } from "../../shared/access";
 import { recordTicketEvent, ticketInfosFor } from "../../shared/colabora-bridge";
 import { FORBIDDEN, findAssignable, joinOnChange, loadAccessiblePlan, type AccessiblePlan } from "../../shared/plan-access";
-import { deleteTask, findTask, insertTask, updateTask, type TaskPatch, type TaskRow } from "../../shared/plan-store";
+import { taskChangeNotices, type TaskSnapshot } from "../../shared/notices";
+import { NOTICE_BASE, managersOf, sendNotices } from "../../shared/notify";
+import { countOpenTasksOfPlan, deleteTask, findTask, insertTask, updateTask, type TaskPatch, type TaskRow } from "../../shared/plan-store";
 import { isTaskStatus } from "../../shared/tasks";
 import { taskChangeEvents, taskRemovedEvent } from "../../shared/ticket-events";
 import { taskCan } from "../../shared/view";
@@ -50,7 +52,14 @@ export async function addTask(viewer: Person, input: { planId: string; title: st
   // Planner de chamado: sem entrega escolhida, vale o prazo do chamado.
   const dueDate = input.dueDate ?? target.data.context?.info?.deadline ?? null;
   const task = await insertTask({ planId: input.planId, title: input.title, assignee: assignee ?? null, dueDate, createdByEmail: viewer.email });
+  if (task.assigneeEmail) {
+    await sendNotices(taskChangeNotices({ actor: viewer, base: NOTICE_BASE, planId: task.planId, taskId: task.id, before: null, after: snapshotOf(task), managers: [], planCompleted: false }), viewer.email);
+  }
   return { success: true, data: { taskId: task.id } };
+}
+
+function snapshotOf(task: TaskRow): TaskSnapshot {
+  return { title: task.title, status: isTaskStatus(task.status) ? task.status : "todo", assigneeEmail: task.assigneeEmail, dueDate: task.dueDate, description: task.description };
 }
 
 function undoOf(task: TaskRow, changes: TaskChanges): TaskChanges {
@@ -115,6 +124,19 @@ export async function changeTask(viewer: Person, taskId: string, changes: TaskCh
     after: { ticketId: changes.ticketId === undefined ? task.ticketId : changes.ticketId, status: changes.status ?? statusBefore },
   });
   for (const event of events) await recordTicketEvent(event.ticketId, event.text);
+  // Avisos no site: quem recebeu a tarefa, quem teve a tarefa alterada por outra pessoa e, na conclusão, os gestores.
+  const before = snapshotOf(task);
+  const after: TaskSnapshot = {
+    title: changes.title ?? task.title,
+    status: changes.status ?? before.status,
+    assigneeEmail: assignee === undefined ? task.assigneeEmail : (assignee?.email ?? null),
+    dueDate: applied.dueDate === undefined ? task.dueDate : applied.dueDate,
+    description: patch.description === undefined ? task.description : patch.description,
+  };
+  const concluded = after.status === "done" && before.status !== "done";
+  const managers = concluded ? await managersOf(target.data.plan, target.data.members) : [];
+  const planCompleted = concluded && target.data.plan.ticketId !== null && (await countOpenTasksOfPlan(task.planId)) === 0;
+  await sendNotices(taskChangeNotices({ actor: viewer, base: NOTICE_BASE, planId: task.planId, taskId: task.id, before, after, managers, planCompleted }), viewer.email);
   return { success: true, data: { taskId: task.id, changes: undoOf(task, applied) } };
 }
 

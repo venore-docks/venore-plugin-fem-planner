@@ -69,3 +69,22 @@ solicitante vê na tela do chamado o **Plano de atendimento**, só leitura: nome
 responsável, datas nem descrição. Cada tarefa tem **Ocultar do solicitante**; tarefa ligada a outro chamado nunca
 aparece. As regras são puras (`shared/requester-plan.ts`). Ligar e desligar a chave fica no Histórico do chamado. O
 solicitante não recebe aviso quando uma tarefa muda de etapa.
+
+## Avisos no site
+
+O Planner avisa pela **caixa de avisos do core** (`notifyInbox` de `@venore/plugin-sdk/notifications`: alerta no
+cabeçalho e lista em `/avisos`). Não é e-mail nem push. Exige um core com a caixa de avisos.
+
+| Evento | Quem recebe |
+|---|---|
+| Tarefa atribuída (inclusive a convidado de tarefa) | quem recebeu |
+| Etapa, entrega ou descrição mudadas por outra pessoa | o responsável pela tarefa |
+| Entrou num planner avulso, ou o papel mudou | a pessoa |
+| Tarefa vence amanhã / venceu (tarefa agendada, de hora em hora) | o responsável |
+| Chamado da tarefa entrou em pausa ou foi finalizado | o responsável, se pode abrir o chamado |
+| Tarefa concluída; todas as tarefas do planner de chamado concluídas | os gestores |
+
+Regras (puras, em `shared/notices.ts`): quem gerou o evento não recebe; avisos da mesma tarefa ainda não lidos viram
+um só; o link abre a tarefa (`?tarefa=<id>`); o texto leva só o nome da tarefa e o de quem agiu, nunca número, título
+ou setor de chamado, nem o nome de um planner de chamado. O estado de um chamado só vai para quem o Colabora confirma
+que pode abri-lo (`getPlannerTicketAudience`: responsável, solicitante e gestores do setor).

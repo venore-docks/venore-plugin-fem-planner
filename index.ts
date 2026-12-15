@@ -7,6 +7,7 @@
 //   TicketPlannerSection                                seção "Planner" no chamado (equipe)
 //   countOpenTicketTasks                                aviso "N tarefas abertas" ao concluir o chamado
 //   getRequesterPlan + RequesterPlanView                "Plano de atendimento" do solicitante (só leitura)
+//   onTicketStateChange                                 chamado pausado/finalizado → aviso a quem tem tarefa aberta dele
 //   TicketPlannedIn                                     "Planejado em: <planner>" no chamado (tarefas de outros planners)
 // Os endereços vêm sempre de quem chama (PlannerLinks), para cada moldura manter os seus.
 
@@ -18,6 +19,7 @@ export { PlanBoard, parsePlanView } from "./routes/views/plan-board";
 export type { PlanView } from "./routes/views/plan-board";
 export { TicketPlannerSection } from "./routes/views/ticket-section";
 export { TicketPlannedIn } from "./routes/views/planned-in";
+export { onTicketStateChangeHandler as onTicketStateChange } from "./features/notices/handler";
 export { getRequesterPlanHandler as getRequesterPlan } from "./features/requester-view/handler";
 export { RequesterPlanView } from "./routes/views/requester-plan";
 export type { RequesterPlan } from "./shared/requester-plan";

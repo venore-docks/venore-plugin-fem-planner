@@ -1,0 +1,1 @@
+ALTER TABLE "planner"."tasks" ADD COLUMN "due_notice" text;

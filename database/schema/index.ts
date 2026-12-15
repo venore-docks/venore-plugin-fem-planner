@@ -70,6 +70,8 @@ export const tasks = plannerSchema.table(
     ticketId: integer("ticket_id"),
     // Fica fora do "Plano de atendimento" que o solicitante vê.
     hiddenFromRequester: boolean("hidden_from_requester").notNull().default(false),
+    // Último lembrete de entrega já avisado ("<entrega>:soon" ou "<entrega>:late", shared/notices.ts): evita repetir.
+    dueNotice: text("due_notice"),
     // Quem criou (e-mail). null nas tarefas antigas. O membro edita as tarefas que criou ou que estão com ele.
     createdByEmail: text("created_by_email"),
     position: integer("position").notNull().default(0),
